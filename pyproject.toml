@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "backfill"
+dynamic = ["version"]
+description = "Keeps every Claude Code and Codex session of a project in the project itself, automatically."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Dausuva Labs", email = "support@focsd.com" }]
+dependencies = []
+keywords = ["claude", "claude-code", "codex", "logging", "ai-agents", "transcripts"]
+classifiers = [
+  "Environment :: Console",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Homepage = "https://github.com/focsd/backfill"
+Issues = "https://github.com/focsd/backfill/issues"
+Source = "https://github.com/focsd/backfill"
+
+[project.scripts]
+backfill = "backfill.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "backfill.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
