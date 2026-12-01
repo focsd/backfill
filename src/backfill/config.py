@@ -24,16 +24,23 @@ PROJECT_CONFIG_NAMES = (
 AGENTS = ("claude", "codex")
 CODEX_PROFILES = ("minimal", "standard", "full")
 TRANSCRIPT_MODES = ("raw", "redacted", "off")
+SCRATCHPAD_MODES = ("off", "manifest", "copy")
+LAYOUTS = ("flat", "monthly")
 
 DEFAULTS: dict[str, Any] = {
     "enabled": True,
     "agents": list(AGENTS),
-    "logs": {"claude_dir": ".claude-logs", "codex_dir": ".codex-logs"},
+    "logs": {"claude_dir": ".claude-logs", "codex_dir": ".codex-logs", "layout": "flat"},  # layout: flat | monthly
     "capture": {
+        "preset": "standard",  # minimal | standard | everything; the keys below override what the preset sets
         "transcripts": "raw",  # raw | redacted | off
         "codex_profile": "standard",  # minimal | standard | full (which Codex lifecycle hooks are installed)
         "journal_events": True,
         "copy_artifacts": True,
+        "scratchpad": "manifest",  # off | manifest | copy: scratchpad files (Claude) and generated images (Codex)
+        "scratchpad_max_mb": 5,  # largest single file `copy` keeps
+        "exclude_tools": [],  # tool names whose output is left out of the history and journal, e.g. ["Read", "Glob"]
+        "session_max_mb": 0,  # 0 = no cap; otherwise the readable history of a session stops growing at this size
         "event_value_limit": 20000,
         "markdown_text_limit": 20000,
         "markdown_tool_input_limit": 2000,
@@ -42,6 +49,31 @@ DEFAULTS: dict[str, Any] = {
     "redact": {"enabled": True, "extra_patterns": []},
     "retention": {"days": 0},  # 0 = keep everything; `backfill retain` applies it
     "context": {"announce": True, "resume": False, "notes": ""},
+}
+
+# What each preset sets in [capture]. Keys written in a config file always win over the preset.
+PRESETS: dict[str, dict[str, Any]] = {
+    "minimal": {
+        "journal_events": False,
+        "copy_artifacts": False,
+        "scratchpad": "off",
+        "codex_profile": "minimal",
+        "event_value_limit": 4000,
+        "markdown_text_limit": 8000,
+        "markdown_tool_input_limit": 500,
+        "markdown_tool_output_limit": 1000,
+    },
+    "standard": {},
+    "everything": {
+        "journal_events": True,
+        "copy_artifacts": True,
+        "scratchpad": "copy",
+        "codex_profile": "full",
+        "event_value_limit": 100000,
+        "markdown_text_limit": 100000,
+        "markdown_tool_input_limit": 20000,
+        "markdown_tool_output_limit": 50000,
+    },
 }
 
 # Only these top-level keys are accepted from the machine config; the rest of the file is ignored.
@@ -56,10 +88,15 @@ agents = ["claude", "codex"]     # which agents to log here
 [logs]
 claude_dir = ".claude-logs"      # relative to this project; the folder ignores itself in git
 codex_dir  = ".codex-logs"
+layout = "flat"                  # flat | monthly (monthly: journals, histories and transcripts go into YYYY-MM/ folders)
 
 [capture]
+preset = "standard"              # minimal | standard | everything; keys below override the preset
 transcripts = "raw"              # raw | redacted | off   (redacted: secrets removed from the transcript copy too)
 # codex_profile = "standard"     # minimal | standard | full
+# scratchpad = "manifest"        # off | manifest | copy   (Claude scratchpad files, Codex generated images)
+# exclude_tools = ["Read"]       # leave the output of these tools out of the history and journal
+# session_max_mb = 0             # cap on one session's readable history; 0 = no cap
 
 [redact]
 enabled = true                   # strip API keys, tokens, private keys and passwords from logs
@@ -122,7 +159,14 @@ def _normalise(config: dict[str, Any]) -> dict[str, Any]:
     logs = config["logs"]
     logs["claude_dir"] = _safe_dir_name(logs["claude_dir"], DEFAULTS["logs"]["claude_dir"])
     logs["codex_dir"] = _safe_dir_name(logs["codex_dir"], DEFAULTS["logs"]["codex_dir"])
+    if logs["layout"] not in LAYOUTS:
+        logs["layout"] = "flat"
     capture = config["capture"]
+    if capture["preset"] not in PRESETS:
+        capture["preset"] = "standard"
+    if capture["scratchpad"] not in SCRATCHPAD_MODES:
+        capture["scratchpad"] = "manifest"
+    capture["exclude_tools"] = [name.strip() for name in capture["exclude_tools"] if name.strip()]
     if capture["transcripts"] not in TRANSCRIPT_MODES:
         capture["transcripts"] = "raw"
     if capture["codex_profile"] not in CODEX_PROFILES:
@@ -131,6 +175,12 @@ def _normalise(config: dict[str, Any]) -> dict[str, Any]:
     if config["redact"]["enabled"] is False and capture["transcripts"] == "redacted":
         capture["transcripts"] = "raw"
     return config
+
+
+def _preset_of(data: dict[str, Any]) -> str | None:
+    capture = data.get("capture")
+    name = capture.get("preset") if isinstance(capture, dict) else None
+    return name if isinstance(name, str) and name in PRESETS else None
 
 
 def _read_toml(path: Path) -> dict[str, Any]:
@@ -155,12 +205,13 @@ def load_config(ctx: Context, root: Path | None = None) -> dict[str, Any]:
     """Effective settings for ``root`` (or for the machine alone when ``root`` is None)."""
     config = copy.deepcopy(DEFAULTS)
     machine = {k: v for k, v in _read_toml(machine_config_path(ctx)).items() if k not in MACHINE_ONLY}
+    source = find_project_config(root) if root is not None else None
+    project = _read_toml(source) if source is not None else {}
+    preset = _preset_of(project) or _preset_of(machine) or "standard"
+    config["capture"].update(PRESETS[preset])  # the preset first, so that explicit keys below win
+    config["capture"]["preset"] = preset
     _merge(config, machine)
-    source = None
-    if root is not None:
-        source = find_project_config(root)
-        if source is not None:
-            _merge(config, _read_toml(source))
+    _merge(config, project)
     config = _normalise(config)
     config["_project_config"] = str(source) if source else None
     config["_mode"] = machine_mode(ctx)
@@ -191,6 +242,11 @@ def config_problems(path: Path) -> list[str]:
         given = (data.get("logs") or {}).get(key) if isinstance(data.get("logs"), dict) else None
         if isinstance(given, str) and _safe_dir_name(given, "") == "":
             problems.append(f"logs.{key} must be a single folder name inside the project (got '{given}')")
+    for section, key, allowed in (("logs", "layout", LAYOUTS), ("capture", "preset", tuple(PRESETS)), ("capture", "scratchpad", SCRATCHPAD_MODES),
+                                  ("capture", "transcripts", TRANSCRIPT_MODES), ("capture", "codex_profile", CODEX_PROFILES)):
+        given = (data.get(section) or {}).get(key) if isinstance(data.get(section), dict) else None
+        if given is not None and given not in allowed:
+            problems.append(f"{section}.{key} must be one of {', '.join(allowed)} (got '{given}')")
     for pattern in effective["redact"]["extra_patterns"]:
         try:
             re.compile(pattern)

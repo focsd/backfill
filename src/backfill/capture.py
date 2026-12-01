@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import shutil
 import subprocess
+import tempfile
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +29,7 @@ def sync_transcript(
     if mode == "off" or not source.is_file():
         return destination.exists()
     try:
-        layout.transcripts.mkdir(parents=True, exist_ok=True)
+        destination.parent.mkdir(parents=True, exist_ok=True)
         source_size = source.stat().st_size
         if mode == "redacted":
             return _sync_redacted(source, destination, source_size, redactor, state)
@@ -104,3 +108,67 @@ def git_snapshot(root: Path) -> dict[str, Any]:
         "head": run("rev-parse", "HEAD"),
         "changed_files": len(status.splitlines()) if status else 0,
     }
+
+
+TEXT_SUFFIXES = {
+    ".txt", ".md", ".json", ".jsonl", ".csv", ".tsv", ".log", ".py", ".js", ".ts", ".tsx", ".jsx", ".html", ".css", ".xml", ".yml", ".yaml",
+    ".toml", ".ini", ".cfg", ".sh", ".ps1", ".bat", ".sql", ".rb", ".go", ".rs", ".java", ".kt", ".c", ".h", ".cpp", ".swift", ".diff", ".patch",
+}
+MEGABYTE = 1024 * 1024
+
+
+def scratch_dirs(env: Mapping[str, str], session_id: str) -> list[Path]:
+    """Claude Code's scratchpad folders of a session: ``<tmp>/claude-<uid>/<project>/<session>/scratchpad`` (``<tmp>/claude/...`` on Windows)."""
+    configured = env.get("BACKFILL_TMP_DIRS", "")
+    bases = [Path(p) for p in configured.split(os.pathsep) if p] if configured else [Path("/tmp"), Path(tempfile.gettempdir())]
+    uid = os.getuid() if hasattr(os, "getuid") else None
+    names = ["claude"] + ([f"claude-{uid}"] if uid is not None else [])
+    found: dict[str, Path] = {}
+    for base in bases:
+        for name in names:
+            try:
+                for candidate in (base / name).glob(f"*/{session_id}/scratchpad"):
+                    if candidate.is_dir():
+                        found[str(candidate.resolve())] = candidate
+            except OSError:
+                continue
+    return list(found.values())
+
+
+def snapshot_files(source: Path, target: Path, label: str, mode: str, max_bytes: int, redactor: Redactor) -> dict[str, int]:
+    """``manifest``: ``<label>-manifest.json`` (names, sizes, times, hashes). ``copy``: also keep the files of at most ``max_bytes``
+    (text with secrets removed). Returns counts for the session state."""
+    if mode == "off" or not source.is_dir():
+        return {}
+    files: list[dict[str, object]] = []
+    copied = 0
+    for item in sorted(source.rglob("*")):
+        try:
+            if not item.is_file() or item.name.startswith("._"):
+                continue
+            info = item.stat()
+            relative = item.relative_to(source).as_posix()
+            entry: dict[str, object] = {"path": relative, "bytes": info.st_size, "modified": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(info.st_mtime))}
+            if info.st_size <= max_bytes:
+                entry["sha256"] = hashlib.sha256(item.read_bytes()).hexdigest()
+            files.append(entry)
+            if mode == "copy" and info.st_size <= max_bytes:
+                destination = target / label / relative
+                if destination.exists() and destination.stat().st_mtime >= info.st_mtime:
+                    continue
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                if item.suffix.lower() in TEXT_SUFFIXES:
+                    destination.write_text(redactor.text(item.read_text(encoding="utf-8", errors="replace")), encoding="utf-8")
+                else:
+                    shutil.copy2(item, destination)
+                copied += 1
+        except OSError:
+            continue
+    if not files:
+        return {}
+    target.mkdir(parents=True, exist_ok=True)
+    manifest = target / f"{label}-manifest.json"
+    text = json.dumps({"source": str(source), "files": files}, ensure_ascii=False, indent=1)
+    if not manifest.exists() or manifest.read_text(encoding="utf-8") != text:
+        manifest.write_text(text, encoding="utf-8")
+    return {f"{label}_files": len(files), f"{label}_copied": copied} if copied else {f"{label}_files": len(files)}

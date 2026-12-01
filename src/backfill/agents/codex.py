@@ -12,7 +12,7 @@ from typing import Any
 
 from backfill import __version__
 from backfill.agents import session_context
-from backfill.capture import git_snapshot
+from backfill.capture import MEGABYTE, git_snapshot, snapshot_files
 from backfill.config import CODEX_PROFILES, load_config
 from backfill.core import (
     Adapter,
@@ -25,7 +25,7 @@ from backfill.core import (
     write_index,
 )
 from backfill.layout import Layout
-from backfill.redact import redactor_for
+from backfill.redact import Redactor, redactor_for
 from backfill.roots import find_root, skip_reason
 from backfill.runtime import (
     INSTRUCTION_START,
@@ -143,6 +143,7 @@ class CodexAdapter:
         text_limit = int(config.get("markdown_text_limit", 20000))
         input_limit = int(config.get("markdown_tool_input_limit", 2000))
         output_limit = int(config.get("markdown_tool_output_limit", 4000))
+        excluded = set(config.get("exclude_tools") or [])
         names: dict[str, str] = state.setdefault("tool_names", {})
         parts: list[str] = []
 
@@ -188,12 +189,19 @@ class CodexAdapter:
                 output = payload.get("output")
                 body = output if isinstance(output, str) else "\n".join(_texts(output))
                 parts.append(f"**Tool result:** `{name}`\n")
-                if body.strip():
+                if name in excluded:
+                    parts.append("_(output omitted: exclude_tools)_\n")
+                elif body.strip():
                     parts.append(fenced(cut(body.strip(), output_limit)) + "\n")
         return "\n".join(parts)
 
-    def sync_artifacts(self, layout: Layout, session_id: str, ctx: Context, transcript: Path | None) -> dict[str, int]:
-        return {}
+    def sync_artifacts(
+        self, layout: Layout, session_id: str, ctx: Context, transcript: Path | None, config: Mapping[str, Any], redactor: Redactor
+    ) -> dict[str, int]:
+        """Generated images of the session (manifest or copy, per ``capture.scratchpad``)."""
+        capture = config["capture"]
+        images = ctx.codex_home / "generated_images" / session_id
+        return snapshot_files(images, layout.session_artifacts(session_id), "generated_images", capture["scratchpad"], int(capture["scratchpad_max_mb"]) * MEGABYTE, redactor)
 
 
 ADAPTER: Adapter = CodexAdapter()

@@ -14,7 +14,7 @@ from backfill.layout import AGENT_LABEL, Layout
 from backfill.redact import Redactor, redactor_for
 from backfill.util import Context, folder_size, parse_time, read_json, write_text_atomic
 
-DAILY_NAME = re.compile(r"^(events|turns|sessions)-(\d{4}-\d{2}-\d{2})\.jsonl$")
+DAILY_NAME = re.compile(r"^(events|turns|sessions)-(\d{4}-\d{2}-\d{2})\.jsonl$")  # journal files, flat or inside a month folder
 
 
 def layouts_for(root: Path, ctx: Context, *, existing_only: bool = True) -> list[Layout]:
@@ -133,6 +133,57 @@ def summary(root: Path, ctx: Context, days: int = 14) -> dict[str, Any]:
     return {"root": str(root), "agents": per_agent, "sessions_per_day": dict(sorted(per_day.items())), "models": dict(models.most_common(5)), "days": days}
 
 
+# --- recap -----------------------------------------------------------------------------------------------------
+
+
+def parse_since(text: str, now: datetime | None = None) -> datetime:
+    """``today``, ``yesterday``, ``36h``, ``7d``, ``2w`` or ``YYYY-MM-DD`` as a moment in time (UTC)."""
+    now = now or datetime.now(UTC)
+    text = text.strip().lower()
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    if text == "today":
+        return midnight
+    if text == "yesterday":
+        return midnight - timedelta(days=1)
+    match = re.fullmatch(r"(\d+)\s*([hdw])", text)
+    if match:
+        unit = {"h": "hours", "d": "days", "w": "weeks"}[match.group(2)]
+        return now - timedelta(**{unit: int(match.group(1))})
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=UTC)
+    except ValueError as exc:
+        raise ValueError(f"cannot read '{text}' as a time (use today, yesterday, 36h, 7d, 2w or YYYY-MM-DD)") from exc
+
+
+def recap(ctx: Context, roots: list[Path], since: datetime) -> str:
+    """Markdown overview of what happened since ``since`` in each project: one block per project, one line per session."""
+    blocks: list[str] = []
+    total_sessions = total_turns = 0
+    for root in roots:
+        lines: list[str] = []
+        for layout in layouts_for(root, ctx):
+            for state in session_states(layout):
+                seen = parse_time(state.get("last_seen_at"))
+                if not seen or seen < since:
+                    continue
+                total_sessions += 1
+                turns = int(state.get("turn_count") or 0)
+                total_turns += turns
+                _, assistant = last_exchange(layout.history_path(str(state["session_id"])))
+                title = str(state.get("title") or state.get("first_prompt") or "(untitled)").replace("\n", " ")
+                lines.append(
+                    f"- {seen.astimezone().strftime('%m-%d %H:%M')} **{layout.agent}** {_clip(title, 90)} - {turns} turns, "
+                    f"{int(state.get('tool_calls') or 0)} tool calls"
+                    + (f"\n  - ended with: {_clip(assistant, 220, tail=True)}" if assistant else "")
+                )
+        if lines:
+            blocks.append(f"## {root.name}  \n`{root}`\n\n" + "\n".join(lines))
+    if not blocks:
+        return f"Nothing logged since {since.astimezone().strftime('%Y-%m-%d %H:%M')}."
+    head = f"# Recap since {since.astimezone().strftime('%Y-%m-%d %H:%M')}\n\n{total_sessions} session(s), {total_turns} turn(s) in {len(blocks)} project(s).\n"
+    return head + "\n" + "\n\n".join(blocks)
+
+
 # --- search / show ---------------------------------------------------------------------------------------------
 
 
@@ -142,7 +193,7 @@ def search(root: Path, ctx: Context, query: str, *, limit: int = 30, agent: str 
     for layout in layouts_for(root, ctx):
         if agent and layout.agent != agent:
             continue
-        for path in sorted(layout.history.glob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True):
+        for path in sorted(layout.history_files(), key=lambda p: p.stat().st_mtime, reverse=True):
             try:
                 lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
             except OSError:
@@ -194,7 +245,7 @@ def retention_candidates(root: Path, ctx: Context, days: int, *, include_session
     cutoff = datetime.now(UTC) - timedelta(days=days)
     doomed: list[Path] = []
     for layout in layouts_for(root, ctx):
-        for path in sorted(layout.log_dir.glob("*.jsonl")):
+        for path in layout.journal_files():
             match = DAILY_NAME.match(path.name)
             if match and datetime.strptime(match.group(2), "%Y-%m-%d").replace(tzinfo=UTC) < cutoff:
                 doomed.append(path)
@@ -202,10 +253,7 @@ def retention_candidates(root: Path, ctx: Context, days: int, *, include_session
             for state in session_states(layout):
                 seen = parse_time(state.get("last_seen_at"))
                 if seen and seen < cutoff:
-                    sid = str(state["session_id"])
-                    doomed += [p for p in (layout.state_path(sid), layout.history_path(sid), layout.transcript_path(sid)) if p.exists()]
-                    if layout.session_artifacts(sid).exists():
-                        doomed.append(layout.session_artifacts(sid))
+                    doomed += list(layout.iter_session_files(str(state["session_id"])))
     return doomed
 
 
@@ -220,6 +268,13 @@ def apply_retention(paths: list[Path], root: Path) -> int:
         else:
             path.unlink(missing_ok=True)
         removed += 1
+    for path in {p.parent for p in paths}:  # month folders (and history/ etc.) left empty
+        for folder in (path, path.parent):
+            try:
+                if folder.resolve() != root.resolve() and folder.is_dir() and not any(folder.iterdir()) and folder.name != "session_state":
+                    folder.rmdir()
+            except OSError:
+                pass
     return removed
 
 
@@ -235,7 +290,7 @@ def audit(root: Path, ctx: Context, *, fix: bool = False, include_transcripts: b
         for path in sorted(layout.log_dir.rglob("*")):
             if not path.is_file() or path.suffix not in {".md", ".jsonl", ".json"} or path.name == "README.md":
                 continue
-            raw = layout.transcripts in path.parents
+            raw = "transcripts" in path.relative_to(layout.log_dir).parts
             try:
                 text = path.read_text(encoding="utf-8", errors="replace")
             except OSError:

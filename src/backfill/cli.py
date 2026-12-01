@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from backfill import __version__, legacy, ops
+from backfill import __version__, clean, legacy, ops
 from backfill import status as status_mod
 from backfill.agents import claude, codex
 from backfill.config import AGENTS, CODEX_PROFILES, PROJECT_CONFIG_NAMES, TEMPLATE, find_project_config, load_config, set_project_enabled
@@ -64,6 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     init = add("init", "create .agents/backfill.toml for this project", project=True)
     init.add_argument("--force", action="store_true", help="overwrite an existing config")
+    init.add_argument("--preset", choices=("minimal", "standard", "everything"), help="how much to capture (default: standard)")
+    init.add_argument("--layout", choices=("flat", "monthly"), help="monthly: journals, histories and transcripts in YYYY-MM folders")
     add("on", "turn logging on for this project", project=True)
     add("off", "turn logging off for this project", project=True)
     add("config", "show the settings in effect for this project", project=True)
@@ -90,6 +92,17 @@ def build_parser() -> argparse.ArgumentParser:
     retain.add_argument("--days", type=int, help="default: [retention] days from the project config")
     retain.add_argument("--include-sessions", action="store_true", help="also remove whole old sessions (history, transcript, state)")
     retain.add_argument("--apply", action="store_true")
+    recap = add("recap", "what happened since a time, across projects (markdown)", project=True)
+    recap.add_argument("--since", default="1d", help="today, yesterday, 36h, 7d, 2w or YYYY-MM-DD (default 1d)")
+    recap.add_argument("--all", action="store_true", dest="all_projects", help="every project logged on this machine")
+    cleaner = add("clean", "map what the agents keep on this machine and prune it safely (dry run unless --apply)", as_json=True)
+    cleaner.add_argument("--older-than", type=int, default=30, metavar="DAYS", help="only things older than this (default 30)")
+    cleaner.add_argument("--only", help="comma list of: " + ", ".join(clean.CATEGORIES) + " (default: all)")
+    cleaner.add_argument("--scan", type=Path, action="append", default=[], metavar="DIR", help="also look for project log folders under DIR (repeatable)")
+    cleaner.add_argument("--apply", action="store_true", help="move the candidates to the trash folder inside the backfill data directory")
+    cleaner.add_argument("--delete", action="store_true", help="with --apply: delete for good instead of moving to the trash")
+    cleaner.add_argument("--empty-trash", action="store_true", help="delete what earlier runs moved to the trash")
+    cleaner.add_argument("--restore", metavar="BATCH", help="move a trash batch (folder name under the trash) back")
     audit = add("audit", "look for secrets in the logs", project=True, as_json=True)
     audit.add_argument("--fix", action="store_true", help="redact them in journals and histories")
     audit.add_argument("--include-transcripts", action="store_true", help="with --fix: also edit the raw transcript copies")
@@ -241,7 +254,9 @@ def dispatch(command: str, args: argparse.Namespace, ctx: Context, as_json: bool
         return 0
 
     root = project_root(getattr(args, "project", None), ctx)
-    needs_project = command not in {"status", "doctor", "sync"} or (command == "sync" and not args.all_projects)
+    needs_project = command not in {"status", "doctor", "sync", "clean"} or (command == "sync" and not args.all_projects)
+    if command == "recap" and args.all_projects:
+        needs_project = False
     if root is None and needs_project:
         print("backfill: no project found here (run it inside a project folder, or pass --project)", file=sys.stderr)
         return 2
@@ -260,7 +275,12 @@ def dispatch(command: str, args: argparse.Namespace, ctx: Context, as_json: bool
             return 0
         target = existing or root / PROJECT_CONFIG_NAMES[0]
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(TEMPLATE, encoding="utf-8")
+        text = TEMPLATE
+        if args.preset:
+            text = text.replace('preset = "standard"', f'preset = "{args.preset}"')
+        if args.layout:
+            text = text.replace('layout = "flat"', f'layout = "{args.layout}"')
+        target.write_text(text, encoding="utf-8")
         print(f"created {target}\nCommit it to share the settings with your team; the log folders stay out of git by themselves.")
     elif command in ("on", "off"):
         path = set_project_enabled(root, command == "on")
@@ -310,12 +330,51 @@ def dispatch(command: str, args: argparse.Namespace, ctx: Context, as_json: bool
             for path in doomed:
                 print(f"would remove {path}")
             print(f"{len(doomed)} item(s) older than {days} days; run again with --apply to delete them")
+    elif command == "recap":
+        try:
+            since = ops.parse_since(args.since)
+        except ValueError as exc:
+            print(f"backfill: {exc}", file=sys.stderr)
+            return 2
+        roots = [p for p in registered_projects(ctx) if p.is_dir()] if args.all_projects else [root]
+        print(ops.recap(ctx, roots, since))
+    elif command == "clean":
+        return do_clean(args, ctx, as_json)
     elif command == "audit":
         report = ops.audit(root, ctx, fix=args.fix, include_transcripts=args.include_transcripts)
         if as_json:
             emit(report)
         else:
             print_audit(report, args.fix)
+    return 0
+
+
+def do_clean(args: argparse.Namespace, ctx: Context, as_json: bool) -> int:
+    if args.restore:
+        print(f"restored {clean.restore(ctx, args.restore)} item(s)")
+        return 0
+    if args.empty_trash:
+        from backfill.util import human_bytes
+
+        print(f"trash emptied, {human_bytes(clean.empty_trash(ctx)['bytes'])} freed")
+        return 0
+    only = tuple(part.strip() for part in args.only.split(",")) if args.only else clean.CATEGORIES
+    unknown = [part for part in only if part not in clean.CATEGORIES]
+    if unknown:
+        print(f"backfill: unknown category {', '.join(unknown)} (choose from {', '.join(clean.CATEGORIES)})", file=sys.stderr)
+        return 2
+    report = clean.scan(ctx, older_than_days=max(args.older_than, 1), scan_roots=args.scan)
+    if args.apply:
+        result = clean.apply(report, ctx, only=only, delete=args.delete)
+        if as_json:
+            emit(result)
+        else:
+            from backfill.util import human_bytes
+
+            where = "deleted" if result["deleted"] else f"moved to {result['trash']} (free the space with `backfill clean --empty-trash`)"
+            print(f"{result['removed']} item(s), {human_bytes(result['bytes'])} {where}" + (f"; {result['errors']} could not be removed" if result["errors"] else ""))
+        return 0
+    emit(clean.to_json(report)) if as_json else print(clean.render(report, only=only))
     return 0
 
 

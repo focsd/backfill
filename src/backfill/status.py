@@ -152,12 +152,32 @@ def doctor(ctx: Context, root: Path | None = None) -> dict[str, Any]:
                 checks.append({"name": f"project: {agent}", "status": "skip", "detail": f"not logged here: {item['skipped']}", "fix": ""})
             elif item.get("sessions_behind_agent_copy"):
                 check(f"project: {agent} copies current", False, f"{len(item['sessions_behind_agent_copy'])} session(s) behind", warn=True, fix="run `backfill sync`")
+    if root is not None:
+        checks += [{"name": f"covers: {name}", "status": "info", "detail": detail, "fix": hint} for name, detail, hint in coverage(ctx, root)]
     return {"ok": all(c["status"] != "fail" for c in checks), "checks": checks}
+
+
+def coverage(ctx: Context, root: Path) -> list[tuple[str, str, str]]:
+    """(what, how it is handled, how to change it) for the things an agent produces, per the project's effective config."""
+    config = load_config(ctx, root)
+    capture = config["capture"]
+    scratch = capture["scratchpad"]
+    rows = [
+        ("transcripts", {"raw": "kept byte for byte", "redacted": "kept, secrets removed", "off": "NOT kept"}[capture["transcripts"]], "capture.transcripts"),
+        ("readable history", f"kept (output of {', '.join(capture['exclude_tools'])} left out)" if capture["exclude_tools"] else "kept, every tool call included", "capture.exclude_tools, capture.session_max_mb"),
+        ("event journal", "kept" if capture["journal_events"] else "NOT kept", "capture.journal_events"),
+        ("edit backups, todos, subagents (Claude)", "copied" if capture["copy_artifacts"] else "NOT copied", "capture.copy_artifacts"),
+        ("scratchpad files (Claude) and generated images (Codex)", {"off": "NOT recorded", "manifest": "listed with sizes and hashes", "copy": "listed and copied"}[scratch], "capture.scratchpad"),
+        ("layout", f"{config['logs']['layout']} ({'YYYY-MM folders' if config['logs']['layout'] == 'monthly' else 'one folder'})", "logs.layout"),
+        ("Codex hook coverage", f"profile {capture['codex_profile']} (set at install time)", "backfill install --codex-profile"),
+        ("not captured at all", "agent databases (Codex *.sqlite), memories, pasted images", "see `backfill clean` for their size"),
+    ]
+    return rows
 
 
 # --- plain-text rendering --------------------------------------------------------------------------------------
 
-MARK = {"ok": "ok  ", "warn": "warn", "fail": "FAIL", "skip": "skip"}
+MARK = {"ok": "ok  ", "warn": "warn", "fail": "FAIL", "skip": "skip", "info": "info"}
 
 
 def render_doctor(report: dict[str, Any]) -> str:
@@ -165,7 +185,7 @@ def render_doctor(report: dict[str, Any]) -> str:
     for item in report["checks"]:
         lines.append(f"[{MARK[item['status']]}] {item['name']}: {item['detail']}")
         if item["fix"]:
-            lines.append(f"       -> {item['fix']}")
+            lines.append(f"       {'setting' if item['status'] == 'info' else '->'}: {item['fix']}" if item["status"] == "info" else f"       -> {item['fix']}")
     failed = sum(1 for c in report["checks"] if c["status"] == "fail")
     warned = sum(1 for c in report["checks"] if c["status"] == "warn")
     lines.append("")

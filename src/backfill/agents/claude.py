@@ -11,7 +11,7 @@ from typing import Any
 from backfill import __version__
 from backfill import transcript as tr
 from backfill.agents import session_context
-from backfill.capture import git_snapshot, mirror_tree
+from backfill.capture import MEGABYTE, git_snapshot, mirror_tree, scratch_dirs, snapshot_files
 from backfill.config import load_config
 from backfill.core import (
     Adapter,
@@ -24,7 +24,7 @@ from backfill.core import (
     write_index,
 )
 from backfill.layout import Layout
-from backfill.redact import redactor_for
+from backfill.redact import Redactor, redactor_for
 from backfill.roots import find_root, skip_reason
 from backfill.runtime import (
     INSTRUCTION_START,
@@ -98,8 +98,10 @@ class ClaudeAdapter:
     def render(self, entries: list[dict[str, Any]], state: dict[str, Any], config: Mapping[str, Any]) -> str:
         return tr.render_markdown(entries, state, config)
 
-    def sync_artifacts(self, layout: Layout, session_id: str, ctx: Context, transcript: Path | None) -> dict[str, int]:
-        """Edit backups, todo lists and the folder next to the transcript (subagents)."""
+    def sync_artifacts(
+        self, layout: Layout, session_id: str, ctx: Context, transcript: Path | None, config: Mapping[str, Any], redactor: Redactor
+    ) -> dict[str, int]:
+        """Edit backups, todo lists, the folder next to the transcript (subagents) and the scratchpad (manifest or copy)."""
         copied: dict[str, int] = {}
         target = layout.session_artifacts(session_id)
         sources: list[tuple[str, Path]] = [("file-history", ctx.claude_home / "file-history" / session_id)]
@@ -124,6 +126,9 @@ class ClaudeAdapter:
                     continue
             if count:
                 copied["todos"] = count
+        capture = config["capture"]
+        for scratch in scratch_dirs(ctx.env, session_id):
+            copied.update(snapshot_files(scratch, target, "scratchpad", capture["scratchpad"], int(capture["scratchpad_max_mb"]) * MEGABYTE, redactor))
         return copied
 
 

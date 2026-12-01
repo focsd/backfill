@@ -15,7 +15,7 @@ def session_context(layout: Layout, config: dict[str, Any]) -> str:
         parts.append(
             f"Session logging is active: this session is saved automatically by backfill to {layout.log_dir}, and "
             f"earlier sessions of this project are listed in {layout.log_dir / 'INDEX.md'} with readable histories under "
-            f"{layout.history}. Do not delete, edit or commit that folder (it ignores itself in git)."
+            f"{layout.log_dir} (history/ folders). Do not delete, edit or commit that folder (it ignores itself in git)."
         )
     if section["resume"]:
         from backfill.ops import resume_digest

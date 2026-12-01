@@ -15,6 +15,8 @@ from backfill.transcript import offset_after_lines, read_entries
 from backfill.util import Context, advisory_lock, append_jsonl, iso_utc_now, read_json, write_json, write_text_atomic
 
 JOURNAL_SKIPPED_KEYS = ("hook_event_name", "session_id", "transcript_path", "cwd")
+TOOL_OUTPUT_KEYS = ("tool_response", "tool_output", "tool_result", "output")
+MEGABYTE = 1024 * 1024
 
 
 class Adapter(Protocol):
@@ -26,7 +28,9 @@ class Adapter(Protocol):
 
     def render(self, entries: list[dict[str, Any]], state: dict[str, Any], config: Mapping[str, Any]) -> str: ...
 
-    def sync_artifacts(self, layout: Layout, session_id: str, ctx: Context, transcript: Path | None) -> dict[str, int]: ...
+    def sync_artifacts(
+        self, layout: Layout, session_id: str, ctx: Context, transcript: Path | None, config: Mapping[str, Any], redactor: Redactor
+    ) -> dict[str, int]: ...
 
 
 def cap_value(value: Any, limit: int) -> Any:
@@ -44,8 +48,12 @@ def cap_value(value: Any, limit: int) -> Any:
 
 def journal_event(layout: Layout, payload: Mapping[str, Any], config: Mapping[str, Any], redactor: Redactor) -> None:
     limit = int(config["capture"]["event_value_limit"])
+    excluded = set(config["capture"].get("exclude_tools") or [])
+    omit_output = bool(excluded) and str(payload.get("tool_name") or "") in excluded
     data = {
-        key: cap_value(redactor.obj(value, str(key)), limit) for key, value in payload.items() if key not in JOURNAL_SKIPPED_KEYS
+        key: ("(output omitted: exclude_tools)" if omit_output and key in TOOL_OUTPUT_KEYS else cap_value(redactor.obj(value, str(key)), limit))
+        for key, value in payload.items()
+        if key not in JOURNAL_SKIPPED_KEYS
     }
     append_jsonl(
         layout.daily("events"),
@@ -100,6 +108,17 @@ def ingest_session(
     markdown = redactor.text(adapter.render(entries, render_state, config["capture"])) if entries or full else ""
     title_line = f"# {AGENT_LABEL[adapter.name]} session {session_id}\n\n"
     history = layout.history_path(session_id)
+    history.parent.mkdir(parents=True, exist_ok=True)
+    cap = int(config["capture"].get("session_max_mb") or 0) * MEGABYTE
+    capped = bool(state.get("history_capped"))
+    if cap and markdown:
+        have = history.stat().st_size if history.exists() and not full else len(title_line)
+        if capped or have >= cap:
+            markdown, capped = "", True
+        elif have + len(markdown.encode("utf-8")) > cap:
+            markdown = markdown.encode("utf-8")[: max(cap - have, 0)].decode("utf-8", errors="ignore")
+            markdown += f"\n\n_(history capped at {cap // MEGABYTE} MB by `session_max_mb`; the raw transcript keeps everything)_"
+            capped = True
     if full or not history.exists():
         write_text_atomic(history, title_line + (markdown + "\n" if markdown else ""))
     elif markdown:
@@ -125,6 +144,7 @@ def ingest_session(
         "transcript_path": str(transcript) if transcript is not None else state.get("transcript_path"),
         "transcript_copied": copied,
         "logger_version": __version__,
+        "history_capped": capped,
         "render": {"role": render_state.get("role"), "tool_names": render_state.get("tool_names", {})},
         **(extra_state or {}),
     }
@@ -133,7 +153,7 @@ def ingest_session(
         new_state[key] = (0 if full else int(state.get(key) or 0)) + int(stats.get("token_totals", {}).get(key, 0))
     new_state["tool_calls"] = (0 if full else int(state.get("tool_calls") or 0)) + len(stats.get("tool_calls", []))
     if config["capture"]["copy_artifacts"]:
-        copied_artifacts = adapter.sync_artifacts(layout, session_id, ctx, transcript)
+        copied_artifacts = adapter.sync_artifacts(layout, session_id, ctx, transcript, config, redactor)
         if copied_artifacts:
             new_state["artifacts_copied"] = copied_artifacts
     write_json(state_path, new_state)

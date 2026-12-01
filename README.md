@@ -34,12 +34,14 @@ Codex may ask you to review the new lifecycle hooks once: type `/hooks` in Codex
 | `uninstall [--purge]` | remove the hooks (logs are never touched) |
 | `status [--all] [--json]` | installation + what is logged for this project (sessions, turns, size, history waiting to be imported) |
 | `doctor [--json]` | checks that logging will really happen, with a fix hint per problem; exit 1 on failure |
-| `init` | create `.agents/backfill.toml` for the project |
+| `init [--preset minimal\|standard\|everything] [--layout flat\|monthly]` | create `.agents/backfill.toml` for the project |
 | `on` / `off` | switch logging on/off for the project |
 | `sync [--all]` | import history the agents already have, plus logs of the older loggers (`_codex_logs`, `_claude_logs`, `.claude/logs`); safe to repeat, never touches the old folders |
 | `summary` | sessions, turns, tool calls, tokens, models, active days |
 | `search <text>` / `show [session]` | find and read past sessions |
 | `digest` | markdown hand-off of the latest sessions: paste it into a fresh session to continue |
+| `recap [--since 1d] [--all]` | what happened since yesterday / `7d` / a date, per project and session |
+| `clean [--older-than 30] [--apply]` | map what the agents keep on this machine (transcripts, caches, scratchpads, databases, log folders) and prune it safely |
 | `audit [--fix]` | find (and redact) secrets in existing logs |
 | `retain --days N [--apply]` | delete old journals (dry run by default) |
 | `export --output logs.zip`, `list`, `config` | archive, list projects, show effective settings |
@@ -55,8 +57,13 @@ agents = ["claude", "codex"]
 [logs]
 claude_dir = ".claude-logs"      # one folder name inside the project; paths outside it are rejected
 codex_dir  = ".codex-logs"
+layout = "flat"                  # flat | monthly (YYYY-MM/ folders for journals, histories, transcripts, artifacts)
 [capture]
+preset = "standard"              # minimal | standard | everything; keys below override the preset
 transcripts = "raw"              # raw | redacted | off
+scratchpad = "manifest"          # off | manifest | copy: Claude scratchpad files, Codex generated images
+exclude_tools = ["Read"]         # leave these tools' output out of the history and journal
+session_max_mb = 0               # cap on one session's readable history (0 = none); the raw transcript is never capped
 [redact]
 enabled = true
 extra_patterns = ["ACME-[0-9]{8}"]
@@ -73,6 +80,19 @@ Project root detection: `BACKFILL_ROOT`, then the nearest config file / `.backfi
 (`package.json`, `pyproject.toml`, ...), then the working directory. The home directory and the agents' own folders are never logged.
 `BACKFILL_DISABLE=1` stops logging for one process; `~/.backfill/denylist.txt` / `allowlist.txt` list folders, one per line.
 
+## Capture presets
+
+| Preset | What it does |
+|---|---|
+| `minimal` | transcript copy + readable history (shorter tool output); no event journal, no artifacts, no scratchpads |
+| `standard` | the default: transcript, history, journal, per-turn summaries, edit backups/todos/subagents, scratchpad manifest |
+| `everything` | standard plus scratchpad and generated-image copies, Codex `full` hook profile, long history limits |
+
+Keys you write next to `preset` always win over the preset. `scratchpad = "manifest"` lists the files of a session's scratchpad
+(names, sizes, SHA-256) in `artifacts/<session>/scratchpad-manifest.json`; `"copy"` also keeps files up to 5 MB (`scratchpad_max_mb`), text with secrets removed.
+`exclude_tools` and `session_max_mb` shape the readable history and the journal; the transcript copy is separate (`transcripts = "redacted"` or `"off"` for that).
+`backfill doctor` prints what is and is not covered in the current project (`covers:` lines).
+
 ## What is kept
 
 ```text
@@ -84,6 +104,17 @@ Project root detection: `BACKFILL_ROOT`, then the nearest config file / `.backfi
   artifacts/<session>/          Claude only: edit backups, todos, subagents
   session_state/  latest-*.json  .gitignore ("*")  README.md
 ```
+
+## Cleaning up (`backfill clean`)
+
+Agents keep a lot: Codex rollouts and throw-away folders, Claude edit backups and shell snapshots, scratchpads in the temp folder, databases.
+`backfill clean` lists them with sizes and marks what is safe to prune, always a dry run first:
+
+- an agent's own transcript is a candidate **only** when backfill holds a complete copy of that session in a project (otherwise it says `run backfill sync --all`);
+- only items older than `--older-than` days (default 30); running sessions are never that old;
+- `--apply` moves them to `<backfill data>/trash/<time>/` (`--restore <batch>` puts them back, `--empty-trash` frees the space); `--delete` removes for good;
+- databases, credentials, config, memory, skills and plugins are never candidates; project log folders are reported with the `backfill retain` command that prunes them;
+- `--scan ~/dev` also finds log folders of projects backfill has not seen yet.
 
 ## Built for real machines
 

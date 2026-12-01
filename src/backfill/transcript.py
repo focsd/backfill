@@ -202,6 +202,7 @@ def render_markdown(
     text_limit = int(limits.get("markdown_text_limit", 20000))
     input_limit = int(limits.get("markdown_tool_input_limit", 2000))
     output_limit = int(limits.get("markdown_tool_output_limit", 4000))
+    excluded = set(limits.get("exclude_tools") or [])
     tool_names: dict[str, str] = state.setdefault("tool_names", {})
     parts: list[str] = []
 
@@ -259,7 +260,9 @@ def render_markdown(
                 status = "error" if block.get("is_error") else "ok"
                 output = result_text(block).strip()
                 parts.append(f"**Tool result:** `{name}` ({status})\n")
-                if output:
+                if name in excluded:
+                    parts.append("_(output omitted: exclude_tools)_\n")
+                elif output:
                     parts.append(fenced(cut(output, output_limit)) + "\n")
             elif kind == "image":
                 parts.append("_(image)_\n")
