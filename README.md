@@ -5,6 +5,27 @@ Install it once per computer; from then on each session you start, in any repo, 
 `.claude-logs/` or `.codex-logs/` folder: readable history, every tool call, raw transcript, per-turn summaries.
 Nothing leaves your machine, the folders ignore themselves in git, and secrets are stripped from the logs by default.
 
+## TL;DR
+
+```bash
+pipx install git+https://github.com/focsd/backfill   # pre-release; later: pipx install backfill  |  brew install focsd/tap/backfill
+backfill install      # once per computer: hooks into Claude Code and Codex
+backfill doctor       # everything green? then you are done
+```
+
+Restart open Claude Code / Codex sessions. From now on every session in any repo is saved to that repo's `.claude-logs/` / `.codex-logs/` (git-ignored, secrets removed).
+
+| You want to | Run |
+|---|---|
+| see what is logged here | `backfill status` |
+| read or search old sessions | `backfill search <text>`, `backfill show` |
+| continue yesterday's work | `backfill digest` (paste into a new session) or `backfill recap` |
+| tune this project | `backfill init --preset minimal\|standard\|everything [--layout monthly]` |
+| free disk space | `backfill clean` (dry run), then `--apply` |
+| stop logging here / everywhere | `backfill off` / `backfill uninstall` |
+
+### Details
+
 ```bash
 pipx install backfill        # or: uv tool install backfill   |   brew install focsd/tap/backfill
 backfill install             # hooks into Claude Code and Codex (whichever are on this machine)
