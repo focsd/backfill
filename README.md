@@ -6,12 +6,18 @@ Install it once per computer; from then on each session you start, in any repo, 
 Nothing leaves your machine, the folders ignore themselves in git, and secrets are stripped from the logs by default.
 
 ```bash
-pipx install backfill        # or: brew install focsd/tap/backfill
+pipx install backfill        # or: uv tool install backfill   |   brew install focsd/tap/backfill
 backfill install             # hooks into Claude Code and Codex (whichever are on this machine)
 backfill status              # what is installed, what is logged for the project you are in
 ```
 
-macOS and Windows are supported; Linux is expected to work and is built in CI, but is not yet a declared target. Needs Python 3.11+ (the Homebrew formula brings it along). No third-party Python dependencies.
+> **Status: pre-release.** backfill is not on PyPI or Homebrew yet. Until the first release, install straight from GitHub:
+> `pipx install git+https://github.com/focsd/backfill`. Then run `backfill install`.
+
+**Upgrading:** `pipx upgrade backfill` (or `brew upgrade backfill`), then run `backfill install` once more so the hooks' copy in `~/.backfill/` is refreshed.
+**Removing:** `backfill uninstall` removes backfill's hooks from your agent settings (your own entries and the logs stay); `backfill uninstall --purge` also deletes `~/.backfill/`.
+
+macOS and Windows are supported; Linux is expected to work and is built in CI, but is not yet a declared target. Needs Python 3.11+ (the Homebrew formula brings it along; on Windows install Python from python.org or the Microsoft Store and tick "Add to PATH"). No third-party Python dependencies.
 
 ## What `backfill install` does
 
@@ -75,6 +81,10 @@ resume = false                   # also hand it a digest of the previous session
 notes = ""
 ```
 
+More keys under `[capture]` (all optional): `journal_events = true`, `copy_artifacts = true`, `codex_profile = "standard"` (`minimal|standard|full`, which Codex hooks `backfill install` registers),
+`scratchpad_max_mb = 5`, and the size limits `event_value_limit = 20000`, `markdown_text_limit = 20000`, `markdown_tool_input_limit = 2000`, `markdown_tool_output_limit = 4000` (characters; longer values are cut in the history and journal, never in the raw transcript).
+Unknown keys and wrong types are ignored, so a typo never stops logging; `backfill doctor` lists unknown keys and invalid choices. A project config comes with the repository, so it can only change how *that project* is logged: it cannot point logs outside the project or touch your install.
+
 Machine-wide settings live in `~/.backfill/config.toml`; `mode = "opt-in"` there logs only projects that have a config file.
 Project root detection: `BACKFILL_ROOT`, then the nearest config file / `.backfill-root`, `.git`, `.idea`, a manifest
 (`package.json`, `pyproject.toml`, ...), then the working directory. The home directory and the agents' own folders are never logged.
@@ -101,9 +111,31 @@ Keys you write next to `preset` always win over the preset. `scratchpad = "manif
   history/<session>.md          readable conversation, tool calls and (capped) results
   transcripts/<session>.jsonl   the agent's raw transcript, refreshed every turn
   events-DAY.jsonl  turns-DAY.jsonl  sessions-DAY.jsonl
-  artifacts/<session>/          Claude only: edit backups, todos, subagents
+  artifacts/<session>/          edit backups, todos, subagents, scratchpad manifest/copies (Claude); generated images (Codex)
   session_state/  latest-*.json  .gitignore ("*")  README.md
 ```
+
+With `layout = "monthly"`, everything except `INDEX.md`, `session_state/`, `latest-*.json` and the housekeeping files sits inside `YYYY-MM/` folders
+(`.claude-logs/2026-12/history/...`). A session lives in the month it started; changing the layout later keeps finding earlier files.
+
+## Environment variables
+
+| Variable | Effect |
+|---|---|
+| `BACKFILL_DISABLE=1` | log nothing in this process |
+| `BACKFILL_ROOT` | use this folder as the project root |
+| `BACKFILL_HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` | move backfill's data folder / Claude's / Codex's home |
+| `BACKFILL_ALLOWLIST`, `BACKFILL_DENYLIST` | folders (separated like `PATH`) to log only / never log |
+| `BACKFILL_TAGS`, `BACKFILL_IDE`, `BACKFILL_HOST`, `BACKFILL_WORKSPACE_LABEL` | extra fields in the session records |
+| `BACKFILL_TMP_DIRS` | where to look for Claude Code scratchpads (default: the system temp folders) |
+
+## Troubleshooting
+
+- **Nothing is logged:** run `backfill doctor`; every failing check has a fix hint. Restart running Claude Code / Codex sessions after `backfill install`.
+- **Codex logs only some events:** type `/hooks` in Codex once and approve the lifecycle hooks (turn logging works without it).
+- **A session is missing:** `backfill sync` imports what the agents still have; `backfill status` shows sessions waiting to be imported.
+- **Errors inside hooks:** they never break a session; they are written to `~/.backfill/hook-errors.log` (`%LOCALAPPDATA%\backfill\` on Windows).
+- **Logging should stop for one project:** `backfill off` in it (or `enabled = false` in its config); for one run set `BACKFILL_DISABLE=1`.
 
 ## Cleaning up (`backfill clean`)
 
@@ -143,9 +175,9 @@ python scripts/check_versions.py     # the version in the code must match the ta
 
 Layout: `src/backfill/` (core, `agents/claude.py`, `agents/codex.py`), `tests/`. Needs no third-party packages.
 
-## Support
+## Support and contributing
 
-Questions and problems: open an issue, or write to support@focsd.com. Security reports: see `SECURITY.md`.
+Questions and problems: open an issue, or write to support@focsd.com. Security reports: see `SECURITY.md`. Contributions: see `CONTRIBUTING.md`. Changes per version: `CHANGELOG.md`.
 
 ## Releasing (maintainers)
 
