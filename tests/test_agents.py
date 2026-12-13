@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
+"""The Claude Code and Codex adapters: hook handling, incremental logging, redaction, install and uninstall round trips, notify chains and the backfill of existing history."""
+
 from __future__ import annotations
 
 import json
@@ -304,3 +309,158 @@ def test_read_only_project_is_skipped_without_error(world):
         assert not world["ctx"].errors_log.exists()
     finally:
         project.chmod(0o700)
+
+
+def test_memory_sync_uses_project_store_for_both_agents(world):
+    ctx, project = world["ctx"], world["project"]
+    system = ctx.claude_home / "projects" / claude.project_dir_name(project) / "memory"
+    system.mkdir(parents=True)
+    (system / "MEMORY.md").write_text("- [A](a.md)\n")
+    (system / "a.md").write_text("fact a\n")
+    project.joinpath("AGENTS.md").write_text("# mine\n")
+    project.joinpath(".claude").mkdir()
+    project.joinpath(".claude", "settings.local.json").write_text(json.dumps({"permissions": {"allow": ["Bash(ls)"]}}))
+
+    report = cli.do_sync(project, ctx, None)
+    mem = next(item for item in report if item["agent"] == "memory")
+    store = project / ".agents" / "memory"
+    assert sorted(mem["imported"]) == ["MEMORY.md", "a.md"] and (store / "a.md").read_text() == "fact a\n"
+    assert (store / ".gitignore").read_text() == "*\n"
+    local = json.loads((project / ".claude" / "settings.local.json").read_text())
+    assert local["autoMemoryDirectory"] == str(store.resolve()) and local["permissions"]["allow"] == ["Bash(ls)"]
+    agents_md = project.joinpath("AGENTS.md").read_text()
+    assert agents_md.startswith("# mine") and agents_md.count("backfill-memory:start") == 1 and ".agents/memory/" in agents_md
+    assert not any(p.is_symlink() for p in store.rglob("*"))
+
+    (store / "a.md").write_text("edited in the repo\n")  # the repo copy is newer: the system file is not imported again
+    again = next(item for item in cli.do_sync(project, ctx, None) if item["agent"] == "memory")
+    assert again["imported"] == [] and again["claude"]["changed"] is False and again["codex"]["changed"] is False
+    assert (store / "a.md").read_text() == "edited in the repo\n"
+    assert agents_md == project.joinpath("AGENTS.md").read_text()
+
+
+def test_memory_dir_cannot_leave_the_project(world):
+    from backfill.config import load_config
+
+    project = world["project"]
+    project.joinpath(".agents").mkdir()
+    project.joinpath(".agents", "backfill.toml").write_text('[memory]\ndir = "../outside"\n')
+    assert load_config(world["ctx"], project)["memory"]["dir"] == ".agents/memory"
+
+
+def test_global_memory_is_mirrored_without_overwriting_local_edits(world):
+    from backfill import memory
+
+    ctx, project = world["ctx"], world["project"]
+    glob = memory.global_dir(ctx)
+    glob.mkdir(parents=True)
+    (glob / "me.md").write_text("---\nname: me\ndescription: who I am\n---\nv1\n")
+    store = project / ".agents" / "memory"
+    cli.do_sync(project, ctx, None)
+    assert (store / "global" / "me.md").read_text().endswith("v1\n")
+    assert "[me](global/me.md) - who I am" in (store / "MEMORY.md").read_text()
+
+    (glob / "me.md").write_text("---\nname: me\ndescription: who I am\n---\nv2\n")  # global changes: the project follows
+    cli.do_sync(project, ctx, None)
+    assert (store / "global" / "me.md").read_text().endswith("v2\n")
+
+    (store / "global" / "me.md").write_text("local edit\n")  # an edit in the project is kept and can be published
+    assert memory.pull_global(ctx, store)["local_edits"] == ["me.md"]
+    assert (store / "global" / "me.md").read_text() == "local edit\n"
+    (glob / "me.md").write_text("v3\n")
+    assert memory.pull_global(ctx, store)["conflicts"] == ["me.md"]
+    memory.promote(ctx, store, store / "global" / "me.md")
+    assert (glob / "me.md").read_text() == "local edit\n" and memory.pull_global(ctx, store)["unchanged"] == ["me.md"]
+
+    (store / "mine.md").write_text("project fact\n")  # a project fact becomes global; nothing is deleted
+    memory.promote(ctx, store, store / "mine.md")
+    assert (glob / "mine.md").exists() and (store / "mine.md").exists()
+    assert cli.main(["--claude-home", str(ctx.claude_home), "--codex-home", str(ctx.codex_home), "--shared-root", str(ctx.shared_root),
+                     "memory", "status", "--project", str(project)]) == 0
+
+
+def test_logs_are_protected_by_deny_rules_and_doctor_reports_memory(world):
+    from backfill import guard, status
+
+    ctx, project = world["ctx"], world["project"]
+    project.joinpath(".claude").mkdir()
+    project.joinpath(".claude", "settings.local.json").write_text(json.dumps({"permissions": {"deny": ["Bash(rm -rf *)"], "allow": ["Bash(ls)"]}}))
+    (ctx.codex_home / "config.toml").write_text("[features]\nmemories = true\n")
+    cli.do_sync(project, ctx, None)
+    local = json.loads((project / ".claude" / "settings.local.json").read_text())
+    assert local["permissions"]["deny"] == ["Bash(rm -rf *)", "Edit(/.claude-logs/**)", "Edit(/.codex-logs/**)"]
+    assert local["permissions"]["allow"] == ["Bash(ls)"]
+    cli.do_sync(project, ctx, None)  # idempotent
+    assert json.loads((project / ".claude" / "settings.local.json").read_text()) == local
+    assert not list(project.rglob("*.bak-*")) and list((ctx.shared_root / "backups").glob("settings.local.json.bak-*"))  # no litter in the project
+
+    checks = {c["name"]: c for c in status.doctor(ctx, project)["checks"]}
+    assert checks["memory: claude uses the project store"]["status"] == "ok"
+    assert checks["memory: log folders protected from edits"]["status"] == "ok"
+    assert checks["memory: codex built-in memories off"]["status"] == "warn"
+    assert guard.deny_rules({"logs": {"claude_dir": "a", "codex_dir": "b"}}) == ["Edit(/a/**)", "Edit(/b/**)"]
+
+    project.joinpath(".claude", "settings.local.json").write_text("{not json")
+    assert "was left alone" in guard.protect_logs(project, ctx, status.load_config(ctx, project))["problem"]
+
+
+def nudge_config(world, body="enabled = true\nturns = 2\ntool_calls = 0\n"):
+    (world["project"] / ".agents").mkdir(exist_ok=True)
+    (world["project"] / ".agents" / "backfill.toml").write_text(f"[nudge]\n{body}")
+
+
+def nudges_file(world):
+    path = world["ctx"].shared_root / "nudges.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def test_nudge_written_once_after_the_threshold_and_shown_by_status(world, capsys):
+    nudge_config(world)
+    transcript = write_lines(world["tmp"] / "t.jsonl", CLAUDE_CONVO[:1])
+    fire(world, "Stop", transcript)
+    assert nudges_file(world) == {}  # one turn: below the threshold
+    write_lines(transcript, [c_entry("assistant", [{"type": "text", "text": "more"}])], mode="a")
+    fire(world, "Stop", transcript)
+    ((root, items),) = nudges_file(world).items()
+    assert root == str(world["project"]) and list(items) == ["sess-1"] and items["sess-1"]["turns"] == 2
+    stamp = items["sess-1"]["at"]
+    fire(world, "Stop", transcript)
+    fire(world, "SessionEnd", transcript)
+    assert nudges_file(world)[root]["sess-1"]["at"] == stamp  # once per session
+    base = ["--claude-home", str(world["ctx"].claude_home), "--codex-home", str(world["ctx"].codex_home), "--shared-root", str(world["ctx"].shared_root)]
+    assert cli.main([*base, "status", "--project", str(world["project"])]) == 0
+    assert "Capture reminders" in capsys.readouterr().out
+
+
+def test_nudge_off_by_default_writes_nothing(world):
+    transcript = write_lines(world["tmp"] / "t.jsonl", CLAUDE_CONVO)
+    for _ in range(40):
+        fire(world, "Stop", transcript)
+    assert nudges_file(world) == {}
+    nudge_config(world, "enabled = false\nturns = 1\n")
+    fire(world, "Stop", transcript)
+    assert nudges_file(world) == {}
+
+
+def test_no_nudge_when_the_session_already_asked_for_a_capture(world):
+    nudge_config(world, "enabled = true\nturns = 1\ntool_calls = 0\n")
+    convo = [c_entry("user", "take all the intelligence from this session and write it down"), *CLAUDE_CONVO[1:2]]
+    fire(world, "Stop", write_lines(world["tmp"] / "t.jsonl", convo))
+    assert nudges_file(world) == {}
+
+
+def test_nudge_failure_never_breaks_logging(world, monkeypatch):
+    from backfill import nudge
+
+    nudge_config(world, "enabled = true\nturns = 1\ntool_calls = 0\n")
+    monkeypatch.setattr(nudge, "_save", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
+    fire(world, "Stop", write_lines(world["tmp"] / "t.jsonl", CLAUDE_CONVO))
+    assert (world["project"] / ".claude-logs" / "history" / "sess-1.md").exists()
+    assert "disk full" in (world["ctx"].shared_root / "hook-errors.log").read_text()
+
+
+def test_codex_turn_nudges_too(world):
+    nudge_config(world, "enabled = true\nturns = 1\ntool_calls = 0\n")
+    codex.handle_payload({"type": "agent-turn-complete", "thread-id": "thr-1", "turn-id": "t1", "cwd": str(world["project"]),
+                          "input-messages": ["hello there"], "last-assistant-message": "hi"}, world["ctx"])
+    assert [v["agent"] for v in nudges_file(world)[str(world["project"])].values()] == ["codex"]

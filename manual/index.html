@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overview - backfill manual</title>
+<meta name="description" content="Keeps every Claude Code and Codex session of a project in the project itself.">
+<meta name="generator" content="backfill 0.4.0 scripts/build_docs.py">
+<link rel="stylesheet" href="style.css">
+<link rel="alternate" type="text/markdown" href="index.md">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "backfill manual", "description": "Keeps every Claude Code and Codex session of a project in the project itself.", "inLanguage": "en", "about": {"@type": "SoftwareApplication", "name": "backfill", "softwareVersion": "0.4.0", "license": "https://www.apache.org/licenses/LICENSE-2.0"}}</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site"><a class="brand" href="index.html">backfill manual</a><span class="meta">version 0.4.0 &middot; <a href="commands.json">commands.json</a> &middot; <a href="llms.txt">llms.txt</a></span></header>
+<div class="layout">
+<nav class="side" aria-label="Manual">
+<ul><li><a href="index.html" aria-current="page">Overview</a></li></ul>
+<h2>Set up and check</h2><ul><li><a href="commands/install.html">install</a></li><li><a href="commands/uninstall.html">uninstall</a></li><li><a href="commands/init.html">init</a></li><li><a href="commands/on.html">on</a></li><li><a href="commands/off.html">off</a></li><li><a href="commands/config.html">config</a></li><li><a href="commands/status.html">status</a></li><li><a href="commands/doctor.html">doctor</a></li><li><a href="commands/repair.html">repair</a></li></ul>
+<h2>Save and read sessions</h2><ul><li><a href="commands/sync.html">sync</a></li><li><a href="commands/list.html">list</a></li><li><a href="commands/summary.html">summary</a></li><li><a href="commands/search.html">search</a></li><li><a href="commands/show.html">show</a></li><li><a href="commands/digest.html">digest</a></li><li><a href="commands/recap.html">recap</a></li><li><a href="commands/export.html">export</a></li><li><a href="commands/retain.html">retain</a></li><li><a href="commands/audit.html">audit</a></li></ul>
+<h2>Memory</h2><ul><li><a href="commands/memory.html">memory</a></li></ul>
+<h2>Turn sessions into knowledge</h2><ul><li><a href="commands/mine.html">mine</a></li><li><a href="commands/letters.html">letters</a></li><li><a href="commands/schedule.html">schedule</a></li><li><a href="commands/handoff.html">handoff</a></li><li><a href="commands/agent.html">agent</a></li></ul>
+<h2>Maintenance</h2><ul><li><a href="commands/clean.html">clean</a></li><li><a href="commands/loggers.html">loggers</a></li><li><a href="commands/files.html">files</a></li><li><a href="commands/commit.html">commit</a></li></ul>
+<h2>Manual and shell</h2><ul><li><a href="commands/man.html">man</a></li><li><a href="commands/completion.html">completion</a></li><li><a href="commands/version.html">version</a></li></ul>
+<h2>Internal (called by the agents)</h2><ul><li><a href="commands/hook.html">hook</a></li><li><a href="commands/notify.html">notify</a></li></ul>
+<h2>Reference</h2><ul><li><a href="configuration.html">Settings (backfill.toml)</a></li><li><a href="environment.html">Environment and files</a></li></ul>
+</nav>
+<main id="content">
+<article>
+<h1>backfill manual</h1>
+<p class="lead">Keeps every Claude Code and Codex session of a project in the project itself. Version 0.4.0.</p>
+<p>backfill saves the conversation history of Claude Code and Codex into the project the work happened in. Every session leaves a readable history, the agent&#x27;s raw transcript, an event journal and a short summary per turn, in <code class="nb">.claude-logs/</code> and <code class="nb">.codex-logs/</code> folders that ignore themselves in git.</p>
+<p><a href="commands/install.html"><code class="nb">backfill install</code></a> registers a few hooks once per machine; after that every project is logged automatically and nothing has to be started by hand. The other commands read what was saved (<code class="nb">search</code>, <code class="nb">show</code>, <code class="nb">recap</code>, <code class="nb">summary</code>), keep it healthy (<code class="nb">doctor</code>, <code class="nb">repair</code>, <code class="nb">audit</code>, <code class="nb">retain</code>, <code class="nb">clean</code>) and turn it into lasting knowledge (<code class="nb">mine</code>, <code class="nb">letters</code>, <code class="nb">handoff</code>, <code class="nb">memory</code>).</p>
+<p>backfill uses only the Python standard library (Python 3.11 or later), never starts an agent, never pushes to a remote and never edits a log folder behind your back: hooks that fail write to <code class="nb">~/.backfill/hook-errors.log</code> and exit with status 0, so a session is never blocked.</p>
+<h2 id="commands">Commands</h2>
+<h3>Set up and check</h3>
+<ul class="cards"><li><a href="commands/install.html">backfill install</a><span>Install the hooks for Claude Code and Codex on this machine (every project, automatically).</span></li><li><a href="commands/uninstall.html">backfill uninstall</a><span>Remove the hooks (logs are never touched).</span></li><li><a href="commands/init.html">backfill init</a><span>Create .agents/backfill.toml for this project.</span></li><li><a href="commands/on.html">backfill on</a><span>Turn logging on for this project.</span></li><li><a href="commands/off.html">backfill off</a><span>Turn logging off for this project.</span></li><li><a href="commands/config.html">backfill config</a><span>Show the settings in effect for this project.</span></li><li><a href="commands/status.html">backfill status</a><span>Installation state and what is logged for the project.</span></li><li><a href="commands/doctor.html">backfill doctor</a><span>Check that logging will really happen (exit status 1 when a check fails).</span></li><li><a href="commands/repair.html">backfill repair</a><span>Diagnosis bundle and a ready prompt for an agent session; --ask lets the local Ollama model explain it.</span></li></ul>
+<h3>Save and read sessions</h3>
+<ul class="cards"><li><a href="commands/sync.html">backfill sync</a><span>Save the history agents already have for this project (safe to repeat).</span></li><li><a href="commands/list.html">backfill list</a><span>Projects logged on this machine.</span></li><li><a href="commands/summary.html">backfill summary</a><span>Sessions, turns, tool calls and tokens of this project.</span></li><li><a href="commands/search.html">backfill search</a><span>Find text in the readable histories.</span></li><li><a href="commands/show.html">backfill show</a><span>Print a session&#x27;s readable history (latest by default).</span></li><li><a href="commands/digest.html">backfill digest</a><span>Markdown hand-off of the latest sessions (paste it into a new session).</span></li><li><a href="commands/recap.html">backfill recap</a><span>What happened since a time, across projects (markdown).</span></li><li><a href="commands/export.html">backfill export</a><span>Zip this project&#x27;s logs.</span></li><li><a href="commands/retain.html">backfill retain</a><span>Delete old journals (dry run unless --apply).</span></li><li><a href="commands/audit.html">backfill audit</a><span>Look for secrets in the logs.</span></li></ul>
+<h3>Memory</h3>
+<ul class="cards"><li><a href="commands/memory.html">backfill memory</a><span>Machine-wide memory shared with every project: status, pull, promote.</span></li></ul>
+<h3>Turn sessions into knowledge</h3>
+<ul class="cards"><li><a href="commands/mine.html">backfill mine</a><span>Find knowledge-mining material (prompts, letters, artifacts) in the saved histories; read-only.</span></li><li><a href="commands/letters.html">backfill letters</a><span>Post-mortem letters: search before a task, create from the template, check the format, migrate the older folder names.</span></li><li><a href="commands/schedule.html">backfill schedule</a><span>Run <code class="nb">mine --digest</code> for this project daily or weekly (launchd on macOS, Task Scheduler on Windows; no agent is started).</span></li><li><a href="commands/handoff.html">backfill handoff</a><span>Print the prompt that makes an agent write the handoff for recent work into the knowledge folder (--check verifies the result).</span></li><li><a href="commands/agent.html">backfill agent</a><span>Print the prompt for an agent task (handoff, capture, digest, repair, letter); without a task, list them.</span></li></ul>
+<h3>Maintenance</h3>
+<ul class="cards"><li><a href="commands/clean.html">backfill clean</a><span>Map what the agents keep on this machine and prune it safely (dry run unless --apply).</span></li><li><a href="commands/loggers.html">backfill loggers</a><span>Find older logger setups in the project (project hooks, notify, command loggers, old log folders) and, with --fix, turn them off.</span></li><li><a href="commands/files.html">backfill files</a><span>The files backfill put into this repository, and their git state.</span></li><li><a href="commands/commit.html">backfill commit</a><span>Commit only backfill&#x27;s own files (migration, setup, digests), each group on its own; never pushes.</span></li></ul>
+<h3>Manual and shell</h3>
+<ul class="cards"><li><a href="commands/man.html">backfill man</a><span>Print a manual page as roff source (pipe it to <code class="nb">man -l -</code>).</span></li><li><a href="commands/completion.html">backfill completion</a><span>Print a tab-completion script for bash, zsh or fish.</span></li><li><a href="commands/version.html">backfill version</a><span>Print the version.</span></li></ul>
+<h3>Internal (called by the agents)</h3>
+<ul class="cards"><li><a href="commands/hook.html">backfill hook</a><span>Handle one agent hook event from stdin (used by the installed hooks).</span></li><li><a href="commands/notify.html">backfill notify</a><span>Codex notify entry point (used by the installed config).</span></li></ul>
+<h2 id="global-options">Global options</h2>
+<p>These options come before the command name and apply to every command. They exist so a test or a second installation can run without touching the real homes of the agents.</p>
+<dl class="options">
+<dt id="opt-claude-home"><code>--claude-home</code> <var>PATH</var></dt>
+<dd>Claude config directory (default ~/.claude).</dd>
+<dt id="opt-codex-home"><code>--codex-home</code> <var>PATH</var></dt>
+<dd>Codex home (default ~/.codex).</dd>
+<dt id="opt-shared-root"><code>--shared-root</code> <var>PATH</var></dt>
+<dd>Backfill data directory (default ~/.backfill).</dd>
+</dl>
+<h2 id="exit-status">Exit status</h2>
+<ul><li><code class="nb">0</code>: success.</li><li><code class="nb">1</code>: the command ran but found a problem: a failed check (<code class="nb">doctor</code>, <code class="nb">letters check</code>, <code class="nb">handoff --check</code>, <code class="nb">mine --check-secrets</code>, <code class="nb">audit --strict</code>), or something it was asked to do could not be done.</li><li><code class="nb">2</code>: the command line or an input was invalid (an unknown option value, a folder that is not a project, a file that cannot be read).</li></ul>
+<h2 id="more">More</h2>
+<ul><li><a href="configuration.html">Settings (<code>backfill.toml</code>)</a></li><li><a href="environment.html">Environment variables and files</a></li><li><a href="commands.json">commands.json</a>: every command, option, choice and default as data</li><li><a href="llms.txt">llms.txt</a> and <a href="llms-full.txt">llms-full.txt</a>: this manual for language models</li></ul>
+</article>
+</main>
+</div>
+<footer>Copyright (c) 2026 Dausuva Labs. Released under the Apache-2.0 license. Generated by scripts/build_docs.py; do not edit.</footer>
+</body>
+</html>

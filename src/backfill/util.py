@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Small, dependency-free helpers shared by every module (files, time, paths, environment)."""
 
 from __future__ import annotations
@@ -16,19 +19,23 @@ from typing import Any
 
 
 def iso_utc_now() -> str:
+    """The current time in UTC as ``YYYY-MM-DDTHH:MM:SSZ`` (whole seconds), the format of every time stamp backfill stores."""
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def day_stamp() -> str:
+    """Today's date in UTC as ``YYYY-MM-DD``; names the daily journal files."""
     return datetime.now(UTC).strftime("%Y-%m-%d")
 
 
 def slugify(value: str) -> str:
+    """A file-name-safe form of ``value`` (letters, digits, ``.``, ``_``, ``-``); ``unknown`` when nothing is left."""
     slug = re.sub(r"[^A-Za-z0-9._-]+", "-", value).strip("-")
     return slug or "unknown"
 
 
 def truthy(value: str | None) -> bool:
+    """Whether an environment value means yes: ``1``, ``true``, ``yes`` or ``on`` in any case; ``None`` and anything else is no."""
     return (value or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
@@ -121,10 +128,12 @@ def env_paths(env: Mapping[str, str], *names: str) -> list[Path]:
 
 
 def write_json(path: Path, payload: Mapping[str, Any]) -> None:
+    """Write ``payload`` as indented UTF-8 JSON, atomically (readers never see a half-written file)."""
     write_text_atomic(path, json.dumps(payload, ensure_ascii=False, indent=2, default=str) + "\n")
 
 
 def read_json(path: Path) -> dict[str, Any]:
+    """Read a JSON object from ``path``; ``{}`` when the file is missing, unreadable, not JSON or not an object."""
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -133,6 +142,9 @@ def read_json(path: Path) -> dict[str, Any]:
 
 
 def append_jsonl(path: Path, payload: Mapping[str, Any]) -> None:
+    """Append ``payload`` as one JSON line, creating the folder; one write per line so concurrent sessions never interleave inside a
+    line.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     line = json.dumps(payload, ensure_ascii=False, default=str) + "\n"
     with path.open("a", encoding="utf-8", newline="") as handle:
@@ -140,6 +152,9 @@ def append_jsonl(path: Path, payload: Mapping[str, Any]) -> None:
 
 
 def iter_jsonl(path: Path):
+    """Yield the JSON objects of a JSON-lines file, skipping blank lines, damaged lines and non-objects; nothing when the file cannot
+    be read.
+    """
     try:
         with path.open("r", encoding="utf-8", errors="replace") as handle:
             for raw in handle:
@@ -157,10 +172,14 @@ def iter_jsonl(path: Path):
 
 
 def same_path(first: Path, second: Path) -> bool:
+    """Whether two paths name the same place, ignoring case and separators on systems where those do not matter (Windows)."""
     return os.path.normcase(str(first)) == os.path.normcase(str(second))
 
 
 def is_within(path: Path, parent: Path) -> bool:
+    """Whether ``path`` is ``parent`` or lies inside it, compared as text (no symlink resolution) with the same case rules as
+    ``same_path``.
+    """
     try:
         Path(os.path.normcase(str(path))).relative_to(os.path.normcase(str(parent)))
     except ValueError:
@@ -169,6 +188,7 @@ def is_within(path: Path, parent: Path) -> bool:
 
 
 def folder_size(path: Path) -> int:
+    """Total size in bytes of the regular files below ``path``; files that vanish or cannot be read count as zero."""
     total = 0
     for item in path.rglob("*"):
         try:
@@ -180,6 +200,7 @@ def folder_size(path: Path) -> int:
 
 
 def human_bytes(count: int) -> str:
+    """A size for people: ``512 B``, ``1.5 KB``, ``3.2 MB`` or ``1.0 GB``."""
     size = float(count)
     for unit in ("B", "KB", "MB", "GB"):
         if size < 1024 or unit == "GB":
@@ -201,7 +222,20 @@ def backup_file(path: Path) -> Path | None:
     return target
 
 
+def backup_to(path: Path, folder: Path) -> Path | None:
+    """Like ``backup_file`` but the copy goes into ``folder`` (so a project never gets stray ``.bak`` files)."""
+    if not path.exists():
+        return None
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{path.name}.bak-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+    target.write_bytes(path.read_bytes())
+    return target
+
+
 def parse_time(value: Any) -> datetime | None:
+    """Parse an ISO 8601 time stamp (``Z`` allowed) into an aware datetime, assuming UTC when it names no zone; ``None`` for anything
+    else.
+    """
     if not isinstance(value, str) or not value:
         return None
     try:
@@ -231,6 +265,10 @@ class Context:
         codex_home: Path | None = None,
         shared_root: Path | None = None,
     ) -> Context:
+        """Build a ``Context`` from the environment. Explicit arguments win over ``CLAUDE_CONFIG_DIR``, ``CODEX_HOME`` and
+        ``BACKFILL_HOME``, which win over the defaults (``~/.claude``, ``~/.codex``, ``~/.backfill``, or ``%LOCALAPPDATA%\backfill``
+        on Windows). Tests pass folders explicitly and never touch the real ones.
+        """
         env = os.environ if env is None else env
         home = (home or Path.home()).resolve()
 
@@ -254,14 +292,17 @@ class Context:
 
     @property
     def errors_log(self) -> Path:
+        """``hook-errors.log`` in the data folder, where hooks write the problems they swallowed."""
         return self.shared_root / "hook-errors.log"
 
     @property
     def runtime_dir(self) -> Path:
+        """The copy of the package that the hooks run (``runtime`` in the data folder)."""
         return self.shared_root / "runtime"
 
     @property
     def launcher(self) -> Path:
+        """``run.py`` in the data folder: the stable command the hooks call, which imports the runtime copy."""
         return self.shared_root / "run.py"
 
 

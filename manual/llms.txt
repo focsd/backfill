@@ -1,0 +1,53 @@
+# backfill
+
+> Keeps every Claude Code and Codex session of a project in the project itself. Version 0.4.0, Python standard library only.
+
+backfill saves the sessions of Claude Code and Codex into the project they happened in and turns them into lasting knowledge. The pages below are markdown; `commands.json` holds every command, option, choice and default as data.
+
+## Commands
+
+- [backfill install](commands/install.md): Install the hooks for Claude Code and Codex on this machine (every project, automatically).
+- [backfill uninstall](commands/uninstall.md): Remove the hooks (logs are never touched).
+- [backfill init](commands/init.md): Create .agents/backfill.toml for this project.
+- [backfill on](commands/on.md): Turn logging on for this project.
+- [backfill off](commands/off.md): Turn logging off for this project.
+- [backfill config](commands/config.md): Show the settings in effect for this project.
+- [backfill status](commands/status.md): Installation state and what is logged for the project.
+- [backfill doctor](commands/doctor.md): Check that logging will really happen (exit status 1 when a check fails).
+- [backfill repair](commands/repair.md): Diagnosis bundle and a ready prompt for an agent session; --ask lets the local Ollama model explain it.
+- [backfill sync](commands/sync.md): Save the history agents already have for this project (safe to repeat).
+- [backfill list](commands/list.md): Projects logged on this machine.
+- [backfill summary](commands/summary.md): Sessions, turns, tool calls and tokens of this project.
+- [backfill search](commands/search.md): Find text in the readable histories.
+- [backfill show](commands/show.md): Print a session's readable history (latest by default).
+- [backfill digest](commands/digest.md): Markdown hand-off of the latest sessions (paste it into a new session).
+- [backfill recap](commands/recap.md): What happened since a time, across projects (markdown).
+- [backfill export](commands/export.md): Zip this project's logs.
+- [backfill retain](commands/retain.md): Delete old journals (dry run unless --apply).
+- [backfill audit](commands/audit.md): Look for secrets in the logs.
+- [backfill memory](commands/memory.md): Machine-wide memory shared with every project: status, pull, promote.
+- [backfill mine](commands/mine.md): Find knowledge-mining material (prompts, letters, artifacts) in the saved histories; read-only.
+- [backfill letters](commands/letters.md): Post-mortem letters: search before a task, create from the template, check the format, migrate the older folder names.
+- [backfill schedule](commands/schedule.md): Run `mine --digest` for this project daily or weekly (launchd on macOS, Task Scheduler on Windows; no agent is started).
+- [backfill handoff](commands/handoff.md): Print the prompt that makes an agent write the handoff for recent work into the knowledge folder (--check verifies the result).
+- [backfill agent](commands/agent.md): Print the prompt for an agent task (handoff, capture, digest, repair, letter); without a task, list them.
+- [backfill clean](commands/clean.md): Map what the agents keep on this machine and prune it safely (dry run unless --apply).
+- [backfill loggers](commands/loggers.md): Find older logger setups in the project (project hooks, notify, command loggers, old log folders) and, with --fix, turn them off.
+- [backfill files](commands/files.md): The files backfill put into this repository, and their git state.
+- [backfill commit](commands/commit.md): Commit only backfill's own files (migration, setup, digests), each group on its own; never pushes.
+- [backfill man](commands/man.md): Print a manual page as roff source (pipe it to `man -l -`).
+- [backfill completion](commands/completion.md): Print a tab-completion script for bash, zsh or fish.
+- [backfill version](commands/version.md): Print the version.
+- [backfill hook](commands/hook.md): Handle one agent hook event from stdin (used by the installed hooks).
+- [backfill notify](commands/notify.md): Codex notify entry point (used by the installed config).
+
+## Reference
+
+- [Overview](index.md): what backfill does, global options and exit status
+- [Settings](configuration.md): every `backfill.toml` key with its default
+- [Environment and files](environment.md): the variables backfill reads and the files it uses
+- [commands.json](commands.json): the whole command line as data
+
+## Optional
+
+- [The whole manual in one file](llms-full.txt)

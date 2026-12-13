@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>backfill clean - backfill manual</title>
+<meta name="description" content="Map what the agents keep on this machine and prune it safely (dry run unless --apply).">
+<meta name="generator" content="backfill 0.4.0 scripts/build_docs.py">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" type="text/markdown" href="clean.md">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "backfill clean", "description": "Map what the agents keep on this machine and prune it safely (dry run unless --apply).", "inLanguage": "en", "about": {"@type": "SoftwareApplication", "name": "backfill", "softwareVersion": "0.4.0", "license": "https://www.apache.org/licenses/LICENSE-2.0"}}</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site"><a class="brand" href="../index.html">backfill manual</a><span class="meta">version 0.4.0 &middot; <a href="../commands.json">commands.json</a> &middot; <a href="../llms.txt">llms.txt</a></span></header>
+<div class="layout">
+<nav class="side" aria-label="Manual">
+<ul><li><a href="../index.html">Overview</a></li></ul>
+<h2>Set up and check</h2><ul><li><a href="../commands/install.html">install</a></li><li><a href="../commands/uninstall.html">uninstall</a></li><li><a href="../commands/init.html">init</a></li><li><a href="../commands/on.html">on</a></li><li><a href="../commands/off.html">off</a></li><li><a href="../commands/config.html">config</a></li><li><a href="../commands/status.html">status</a></li><li><a href="../commands/doctor.html">doctor</a></li><li><a href="../commands/repair.html">repair</a></li></ul>
+<h2>Save and read sessions</h2><ul><li><a href="../commands/sync.html">sync</a></li><li><a href="../commands/list.html">list</a></li><li><a href="../commands/summary.html">summary</a></li><li><a href="../commands/search.html">search</a></li><li><a href="../commands/show.html">show</a></li><li><a href="../commands/digest.html">digest</a></li><li><a href="../commands/recap.html">recap</a></li><li><a href="../commands/export.html">export</a></li><li><a href="../commands/retain.html">retain</a></li><li><a href="../commands/audit.html">audit</a></li></ul>
+<h2>Memory</h2><ul><li><a href="../commands/memory.html">memory</a></li></ul>
+<h2>Turn sessions into knowledge</h2><ul><li><a href="../commands/mine.html">mine</a></li><li><a href="../commands/letters.html">letters</a></li><li><a href="../commands/schedule.html">schedule</a></li><li><a href="../commands/handoff.html">handoff</a></li><li><a href="../commands/agent.html">agent</a></li></ul>
+<h2>Maintenance</h2><ul><li><a href="../commands/clean.html" aria-current="page">clean</a></li><li><a href="../commands/loggers.html">loggers</a></li><li><a href="../commands/files.html">files</a></li><li><a href="../commands/commit.html">commit</a></li></ul>
+<h2>Manual and shell</h2><ul><li><a href="../commands/man.html">man</a></li><li><a href="../commands/completion.html">completion</a></li><li><a href="../commands/version.html">version</a></li></ul>
+<h2>Internal (called by the agents)</h2><ul><li><a href="../commands/hook.html">hook</a></li><li><a href="../commands/notify.html">notify</a></li></ul>
+<h2>Reference</h2><ul><li><a href="../configuration.html">Settings (backfill.toml)</a></li><li><a href="../environment.html">Environment and files</a></li></ul>
+</nav>
+<main id="content">
+<article>
+<h1>backfill clean</h1>
+<p class="lead">Map what the agents keep on this machine and prune it safely (dry run unless --apply).</p>
+<h2 id="synopsis">Synopsis</h2>
+<pre><code>backfill clean [--json] [--older-than DAYS] [--only ONLY] [--scan DIR ...]
+    [--apply] [--delete] [--empty-trash] [--restore BATCH]</code></pre>
+<h2 id="description">Description</h2>
+<p>Map what the agents keep on this machine (transcripts, caches, scratchpads, databases and project log folders) and prune it safely. It is a dry run unless <code class="nb">--apply</code> is given. A transcript is a removal candidate only when it is older than <code class="nb">--older-than</code> days (default 30) and backfill holds a complete saved copy. <code class="nb">--apply</code> moves the candidates into a trash folder inside the backfill data folder, so <code class="nb">--restore BATCH</code> can undo it; <code class="nb">--delete</code> removes them for good and <code class="nb">--empty-trash</code> empties the trash. Settings, credentials, skills, plugins and memories of the agents are never touched.</p>
+<h2 id="options">Options</h2>
+<dl class="options">
+<dt id="opt-json"><code>--json</code></dt>
+<dd>Machine-readable output.</dd>
+<dt id="opt-older-than"><code>--older-than</code> <var>DAYS</var></dt>
+<dd>Only things older than this (default 30).</dd>
+<dt id="opt-only"><code>--only</code> <var>ONLY</var></dt>
+<dd>Comma list of: transcripts, caches, scratchpads (default: all).</dd>
+<dt id="opt-scan"><code>--scan</code> <var>DIR</var></dt>
+<dd>Also look for project log folders under DIR (repeatable).</dd>
+<dt id="opt-apply"><code>--apply</code></dt>
+<dd>Move the candidates to the trash folder inside the backfill data directory.</dd>
+<dt id="opt-delete"><code>--delete</code></dt>
+<dd>With --apply: delete for good instead of moving to the trash.</dd>
+<dt id="opt-empty-trash"><code>--empty-trash</code></dt>
+<dd>Delete what earlier runs moved to the trash.</dd>
+<dt id="opt-restore"><code>--restore</code> <var>BATCH</var></dt>
+<dd>Move a trash batch (folder name under the trash) back.</dd>
+</dl>
+<h2 id="exit-status">Exit status</h2>
+<ul><li><code class="nb">0</code>: success.</li><li><code class="nb">1</code>: the command ran but found a problem: a failed check (<code class="nb">doctor</code>, <code class="nb">letters check</code>, <code class="nb">handoff --check</code>, <code class="nb">mine --check-secrets</code>, <code class="nb">audit --strict</code>), or something it was asked to do could not be done.</li><li><code class="nb">2</code>: the command line or an input was invalid (an unknown option value, a folder that is not a project, a file that cannot be read).</li></ul>
+<h2 id="files">Files</h2>
+<ul><li><code class="nb">~/.backfill/trash/</code></li></ul>
+<h2 id="examples">Examples</h2>
+<pre><code>backfill clean</code></pre>
+<p>What the agents keep, and what could go.</p>
+<pre><code>backfill clean --only transcripts --older-than 60 --apply</code></pre>
+<p>Move old, saved transcripts to the trash.</p>
+<pre><code>backfill clean --restore 20261213T101500</code></pre>
+<p>Undo that batch.</p>
+<h2 id="see-also">See also</h2>
+<p><a href="../index.html">All commands</a>, <a href="retain.html">backfill retain</a>, <a href="status.html">backfill status</a>, <a href="export.html">backfill export</a></p>
+</article>
+</main>
+</div>
+<footer>Copyright (c) 2026 Dausuva Labs. Released under the Apache-2.0 license. Generated by scripts/build_docs.py; do not edit.</footer>
+</body>
+</html>

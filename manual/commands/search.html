@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>backfill search - backfill manual</title>
+<meta name="description" content="Find text in the readable histories.">
+<meta name="generator" content="backfill 0.4.0 scripts/build_docs.py">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" type="text/markdown" href="search.md">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "backfill search", "description": "Find text in the readable histories.", "inLanguage": "en", "about": {"@type": "SoftwareApplication", "name": "backfill", "softwareVersion": "0.4.0", "license": "https://www.apache.org/licenses/LICENSE-2.0"}}</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site"><a class="brand" href="../index.html">backfill manual</a><span class="meta">version 0.4.0 &middot; <a href="../commands.json">commands.json</a> &middot; <a href="../llms.txt">llms.txt</a></span></header>
+<div class="layout">
+<nav class="side" aria-label="Manual">
+<ul><li><a href="../index.html">Overview</a></li></ul>
+<h2>Set up and check</h2><ul><li><a href="../commands/install.html">install</a></li><li><a href="../commands/uninstall.html">uninstall</a></li><li><a href="../commands/init.html">init</a></li><li><a href="../commands/on.html">on</a></li><li><a href="../commands/off.html">off</a></li><li><a href="../commands/config.html">config</a></li><li><a href="../commands/status.html">status</a></li><li><a href="../commands/doctor.html">doctor</a></li><li><a href="../commands/repair.html">repair</a></li></ul>
+<h2>Save and read sessions</h2><ul><li><a href="../commands/sync.html">sync</a></li><li><a href="../commands/list.html">list</a></li><li><a href="../commands/summary.html">summary</a></li><li><a href="../commands/search.html" aria-current="page">search</a></li><li><a href="../commands/show.html">show</a></li><li><a href="../commands/digest.html">digest</a></li><li><a href="../commands/recap.html">recap</a></li><li><a href="../commands/export.html">export</a></li><li><a href="../commands/retain.html">retain</a></li><li><a href="../commands/audit.html">audit</a></li></ul>
+<h2>Memory</h2><ul><li><a href="../commands/memory.html">memory</a></li></ul>
+<h2>Turn sessions into knowledge</h2><ul><li><a href="../commands/mine.html">mine</a></li><li><a href="../commands/letters.html">letters</a></li><li><a href="../commands/schedule.html">schedule</a></li><li><a href="../commands/handoff.html">handoff</a></li><li><a href="../commands/agent.html">agent</a></li></ul>
+<h2>Maintenance</h2><ul><li><a href="../commands/clean.html">clean</a></li><li><a href="../commands/loggers.html">loggers</a></li><li><a href="../commands/files.html">files</a></li><li><a href="../commands/commit.html">commit</a></li></ul>
+<h2>Manual and shell</h2><ul><li><a href="../commands/man.html">man</a></li><li><a href="../commands/completion.html">completion</a></li><li><a href="../commands/version.html">version</a></li></ul>
+<h2>Internal (called by the agents)</h2><ul><li><a href="../commands/hook.html">hook</a></li><li><a href="../commands/notify.html">notify</a></li></ul>
+<h2>Reference</h2><ul><li><a href="../configuration.html">Settings (backfill.toml)</a></li><li><a href="../environment.html">Environment and files</a></li></ul>
+</nav>
+<main id="content">
+<article>
+<h1>backfill search</h1>
+<p class="lead">Find text in the readable histories.</p>
+<h2 id="synopsis">Synopsis</h2>
+<pre><code>backfill search [--project PATH] [--json] [--agent {claude|codex}] [--limit N]
+    query</code></pre>
+<h2 id="description">Description</h2>
+<p>Find text in the readable histories of this project, newest history first. Each hit shows the agent, session, file, line number and the matching line. <code class="nb">--agent</code> limits it to one agent, <code class="nb">--limit</code> caps the hits (default 30).</p>
+<h2 id="arguments">Arguments</h2>
+<dl class="options">
+<dt id="opt-arg-query"><code>query</code></dt>
+<dd></dd>
+</dl>
+<h2 id="options">Options</h2>
+<dl class="options">
+<dt id="opt-project"><code>--project</code> <var>PATH</var></dt>
+<dd>Project folder (default: the current directory&#x27;s project).</dd>
+<dt id="opt-json"><code>--json</code></dt>
+<dd>Machine-readable output.</dd>
+<dt id="opt-agent"><code>--agent</code> <var>{claude|codex}</var></dt>
+<dd></dd>
+<dt id="opt-limit"><code>--limit</code> <var>N</var></dt>
+<dd> Default: <code class="nb">30</code>.</dd>
+</dl>
+<h2 id="exit-status">Exit status</h2>
+<ul><li><code class="nb">0</code>: success.</li><li><code class="nb">1</code>: the command ran but found a problem: a failed check (<code class="nb">doctor</code>, <code class="nb">letters check</code>, <code class="nb">handoff --check</code>, <code class="nb">mine --check-secrets</code>, <code class="nb">audit --strict</code>), or something it was asked to do could not be done.</li><li><code class="nb">2</code>: the command line or an input was invalid (an unknown option value, a folder that is not a project, a file that cannot be read).</li></ul>
+<h2 id="examples">Examples</h2>
+<pre><code>backfill search &quot;cache invalidation&quot;</code></pre>
+<p>Where was it discussed?</p>
+<pre><code>backfill search migration --agent codex --limit 5</code></pre>
+<p>Five Codex hits.</p>
+<h2 id="see-also">See also</h2>
+<p><a href="../index.html">All commands</a>, <a href="show.html">backfill show</a>, <a href="letters.html">backfill letters</a>, <a href="recap.html">backfill recap</a></p>
+</article>
+</main>
+</div>
+<footer>Copyright (c) 2026 Dausuva Labs. Released under the Apache-2.0 license. Generated by scripts/build_docs.py; do not edit.</footer>
+</body>
+</html>

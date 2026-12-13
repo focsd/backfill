@@ -1,0 +1,5 @@
+# The generated manual (scripts/build_docs.py) is always LF, so that the drift check agrees on every operating system, and
+# GitHub folds it in diffs and leaves it out of the language statistics.
+man/** text eol=lf linguist-generated=true
+manual/** text eol=lf linguist-generated=true
+completions/** text eol=lf linguist-generated=true

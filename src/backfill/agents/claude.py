@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Claude Code: hook handler, ``~/.claude/settings.json`` installation, and import of existing history."""
 
 from __future__ import annotations
@@ -37,9 +40,10 @@ from backfill.runtime import (
 from backfill.util import (
     Context,
     append_jsonl,
-    backup_file,
+    backup_to,
     iso_utc_now,
     read_json,
+    record_error,
     same_path,
     write_json,
     write_text_atomic,
@@ -65,10 +69,12 @@ CWD_SCAN_LINES = 80
 
 
 def settings_path(ctx: Context) -> Path:
+    """Claude Code's user settings file (``settings.json`` in the Claude home)."""
     return ctx.claude_home / "settings.json"
 
 
 def memory_path(ctx: Context) -> Path:
+    """Claude Code's user instruction file (``CLAUDE.md`` in the Claude home), where backfill's instruction block goes."""
     return ctx.claude_home / "CLAUDE.md"
 
 
@@ -83,9 +89,13 @@ def project_dir_name(path: Path) -> str:
 
 
 class ClaudeAdapter:
+    """The Claude Code side of logging: summarises and renders its transcripts and copies the files it produces besides them (see
+    ``Adapter`` in ``core``).
+    """
     name = NAME
 
     def summarize(self, entries: list[dict[str, Any]]) -> dict[str, Any]:
+        """The transcript summary plus ``token_totals``: input tokens (cache creation included), output tokens and cache-read tokens."""
         stats = tr.summarize_entries(entries)
         usage = stats["usage"]
         stats["token_totals"] = {
@@ -96,6 +106,7 @@ class ClaudeAdapter:
         return stats
 
     def render(self, entries: list[dict[str, Any]], state: dict[str, Any], config: Mapping[str, Any]) -> str:
+        """Render the transcript entries as the readable markdown history."""
         return tr.render_markdown(entries, state, config)
 
     def sync_artifacts(
@@ -144,7 +155,7 @@ def handle_event(payload: Mapping[str, Any], ctx: Context | None = None) -> dict
     event = str(payload.get("hook_event_name") or "")
     if event not in HOOK_EVENTS:
         return None
-    root = find_root(str(payload.get("cwd") or "") or None, ctx.env, ctx.home)
+    root = find_root(str(payload.get("cwd") or "") or None, ctx.env, ctx.home, ctx.shared_root)
     if root is None or skip_reason(root, ctx, NAME):
         return None
 
@@ -240,21 +251,37 @@ def _process(payload, event, ctx, root, config, redactor, layout, session_id, tr
     if event in ("Stop", "SessionEnd"):
         write_index(layout)
         registry_touch(ctx, root, NAME, session_id)
+        _nudge(ctx, root, config, layout, session_id, event == "SessionEnd")
     return None
+
+
+def _nudge(ctx, root, config, layout, session_id, ending):  # noqa: ANN001
+    """The capture reminder never gets in the way of logging: a failure is recorded and the hook goes on."""
+    try:
+        from backfill import nudge
+
+        nudge.consider(ctx, root, config, NAME, session_id, read_json(layout.state_path(session_id)) or {}, layout.history_path(session_id), ending=ending)
+    except Exception as exc:  # noqa: BLE001
+        record_error(ctx, exc)
 
 
 # --- settings.json ---------------------------------------------------------------------------------------------
 
 
 def hook_command(ctx: Context, python_exe: str) -> str:
+    """The command line registered for every Claude Code hook event: the launcher with ``hook claude``, quoted for the shell Claude
+    Code uses.
+    """
     return command_line(hook_parts(ctx, python_exe, "hook", NAME), bash_style=True)
 
 
 def is_backfill_command(command: str, ctx: Context | None = None) -> bool:
+    """Whether a hook command is backfill's own (it runs ``run.py`` with ``hook claude``)."""
     return " hook claude" in command and "run.py" in command
 
 
 def is_legacy_command(command: str) -> bool:
+    """Whether a hook command belongs to one of the older Claude loggers backfill replaces."""
     return any(marker in command for marker in LEGACY_COMMAND_MARKERS)
 
 
@@ -264,6 +291,9 @@ def _group_has(group: Any, predicate) -> bool:
 
 
 def load_settings(path: Path) -> dict[str, Any]:
+    """Read a settings file as a dict; ``{}`` when it does not exist. A file that is not valid JSON, or not a JSON object, raises, so
+    the install stops and never overwrites it.
+    """
     if not path.exists():
         return {}
     value = json.loads(path.read_text(encoding="utf-8"))  # invalid JSON must stop the install, not be overwritten
@@ -273,6 +303,9 @@ def load_settings(path: Path) -> dict[str, Any]:
 
 
 def merge_hooks(settings: dict[str, Any], command: str) -> dict[str, Any]:
+    """Register ``command`` for every hook event in the settings, replacing backfill's earlier entry and removing older loggers; other
+    hooks stay. Raises ``ValueError`` when ``hooks`` is not an object.
+    """
     hooks = settings.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         raise ValueError("settings.json: 'hooks' must be an object")
@@ -288,6 +321,9 @@ def merge_hooks(settings: dict[str, Any], command: str) -> dict[str, Any]:
 
 
 def strip_hooks(settings: dict[str, Any]) -> int:
+    """Remove backfill's and the older loggers' hook entries from the settings, dropping empty events and an empty ``hooks`` key.
+    Returns how many entries were removed.
+    """
     removed = 0
     hooks = settings.get("hooks")
     if not isinstance(hooks, dict):
@@ -308,6 +344,7 @@ def strip_hooks(settings: dict[str, Any]) -> int:
 
 
 def registered_events(settings: dict[str, Any]) -> list[str]:
+    """The hook events that have backfill's hook registered, in the standard order."""
     hooks = settings.get("hooks", {})
     if not isinstance(hooks, dict):
         return []
@@ -317,6 +354,7 @@ def registered_events(settings: dict[str, Any]) -> list[str]:
 
 
 def has_legacy_hooks(settings: dict[str, Any]) -> bool:
+    """Whether the settings still register an older logger's hook."""
     hooks = settings.get("hooks", {})
     return isinstance(hooks, dict) and any(
         isinstance(groups, list) and any(_group_has(g, is_legacy_command) for g in groups) for groups in hooks.values()
@@ -326,6 +364,10 @@ def has_legacy_hooks(settings: dict[str, Any]) -> bool:
 def install(
     ctx: Context, *, python_exe: str | None = None, instructions: bool = True, retain_days: int | None = None, dry_run: bool = False
 ) -> dict[str, Any]:
+    """Register backfill's hooks in Claude Code's settings and add the instruction block to ``CLAUDE.md``, backing up each file first;
+    ``retain_days`` also sets Claude's own transcript retention (the previous value is saved for uninstall). With ``dry_run`` only
+    the report is built. Returns what was or would be changed.
+    """
     command = hook_command(ctx, python_exe or system_python())
     settings = load_settings(settings_path(ctx))
     migrated_legacy = has_legacy_hooks(settings)
@@ -350,13 +392,13 @@ def install(
     if dry_run:
         return report
     ctx.claude_home.mkdir(parents=True, exist_ok=True)
-    report["settings_backup"] = str(backup_file(settings_path(ctx)) or "")
+    report["settings_backup"] = str(backup_to(settings_path(ctx), ctx.shared_root / "backups") or "")
     write_json(settings_path(ctx), settings)
     if instructions:
         current = memory_path(ctx).read_text(encoding="utf-8") if memory_path(ctx).exists() else ""
         updated = with_instruction_block(current)
         if updated != current:
-            report["instructions_backup"] = str(backup_file(memory_path(ctx)) or "")
+            report["instructions_backup"] = str(backup_to(memory_path(ctx), ctx.shared_root / "backups") or "")
             write_text_atomic(memory_path(ctx), updated)
     write_json(ctx.shared_root / "install.json", {**manifest, **_manifest_update(ctx, manifest, command, python_exe)})
     return report
@@ -369,6 +411,9 @@ def _manifest_update(ctx: Context, manifest: dict[str, Any], command: str, pytho
 
 
 def uninstall(ctx: Context) -> dict[str, Any]:
+    """Remove backfill's hooks and instruction block, restore the retention setting changed by ``install`` and back up each file first.
+    Returns the counts removed.
+    """
     report: dict[str, Any] = {"agent": NAME, "hooks_removed": 0, "instructions_removed": False}
     manifest = read_json(ctx.shared_root / "install.json")
     saved = manifest.get("claude") or {}
@@ -384,20 +429,23 @@ def uninstall(ctx: Context) -> dict[str, Any]:
                 settings["cleanupPeriodDays"] = previous
             report["cleanup_period_restored"] = previous
         if removed or restored:
-            backup_file(settings_path(ctx))
+            backup_to(settings_path(ctx), ctx.shared_root / "backups")
             write_json(settings_path(ctx), settings)
         report["hooks_removed"] = removed
     if memory_path(ctx).exists():
         text = memory_path(ctx).read_text(encoding="utf-8")
         cleaned = without_instruction_block(text)
         if cleaned != text:
-            backup_file(memory_path(ctx))
+            backup_to(memory_path(ctx), ctx.shared_root / "backups")
             write_text_atomic(memory_path(ctx), cleaned)
             report["instructions_removed"] = True
     return report
 
 
 def installation(ctx: Context) -> dict[str, Any]:
+    """The state of the Claude Code installation as a dict: whether the home exists, which hook events are registered and whether all
+    are, older loggers, the instruction block, the retention setting and any problem reading the settings.
+    """
     try:
         settings, error = load_settings(settings_path(ctx)), None
     except (OSError, ValueError) as exc:
@@ -451,7 +499,7 @@ def source_dirs_for(root: Path, ctx: Context) -> list[Path]:
             if not candidate.is_dir() or candidate == exact or not candidate.name.startswith(prefix):
                 continue
             cwd = recover_cwd(candidate)
-            if cwd and same_path(find_root(cwd, ctx.env, ctx.home) or Path(cwd), root):
+            if cwd and same_path(find_root(cwd, ctx.env, ctx.home, ctx.shared_root) or Path(cwd), root):
                 found.append(candidate)
     return found
 
@@ -540,7 +588,7 @@ def backfill_all(ctx: Context) -> dict[str, Any]:
             if not cwd or not Path(cwd).is_dir():
                 skipped.append({"source": str(source_dir), "reason": "working directory unknown or missing"})
                 continue
-            root = find_root(cwd, ctx.env, ctx.home)
+            root = find_root(cwd, ctx.env, ctx.home, ctx.shared_root)
             reason = skip_reason(root, ctx, NAME) if root else "no project root"
             if root is None or reason:
                 skipped.append({"source": str(source_dir), "reason": reason})

@@ -8,20 +8,30 @@ dynamic = ["version"]
 description = "Keeps every Claude Code and Codex session of a project in the project itself, automatically."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 authors = [{ name = "Dausuva Labs", email = "support@focsd.com" }]
 dependencies = []
 keywords = ["claude", "claude-code", "codex", "logging", "ai-agents", "transcripts"]
 classifiers = [
+  "Development Status :: 4 - Beta",
   "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
   "Operating System :: MacOS",
   "Operating System :: Microsoft :: Windows",
   "Operating System :: POSIX :: Linux",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development",
+  "Typing :: Typed",
 ]
 
 [project.urls]
 Homepage = "https://github.com/focsd/backfill"
+Documentation = "https://github.com/focsd/backfill/blob/main/manual/index.md"
+Changelog = "https://github.com/focsd/backfill/blob/main/CHANGELOG.md"
 Issues = "https://github.com/focsd/backfill/issues"
 Source = "https://github.com/focsd/backfill"
 
@@ -30,6 +40,9 @@ backfill = "backfill.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+backfill = ["py.typed"]  # PEP 561: the package is typed
 
 [tool.setuptools.dynamic]
 version = { attr = "backfill.__version__" }
@@ -43,5 +56,9 @@ line-length = 140
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
-ignore = ["E501"]
+# D1: every public module, class, function and method of the package and the scripts carries a docstring (see CONTRIBUTING.md).
+select = ["E", "F", "I", "B", "UP", "D1", "D300", "D419"]
+ignore = ["E501", "D105", "D107"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D1"]  # test names say what they check; each test module still opens with a docstring

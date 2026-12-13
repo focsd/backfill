@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>backfill status - backfill manual</title>
+<meta name="description" content="Installation state and what is logged for the project.">
+<meta name="generator" content="backfill 0.4.0 scripts/build_docs.py">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" type="text/markdown" href="status.md">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "backfill status", "description": "Installation state and what is logged for the project.", "inLanguage": "en", "about": {"@type": "SoftwareApplication", "name": "backfill", "softwareVersion": "0.4.0", "license": "https://www.apache.org/licenses/LICENSE-2.0"}}</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site"><a class="brand" href="../index.html">backfill manual</a><span class="meta">version 0.4.0 &middot; <a href="../commands.json">commands.json</a> &middot; <a href="../llms.txt">llms.txt</a></span></header>
+<div class="layout">
+<nav class="side" aria-label="Manual">
+<ul><li><a href="../index.html">Overview</a></li></ul>
+<h2>Set up and check</h2><ul><li><a href="../commands/install.html">install</a></li><li><a href="../commands/uninstall.html">uninstall</a></li><li><a href="../commands/init.html">init</a></li><li><a href="../commands/on.html">on</a></li><li><a href="../commands/off.html">off</a></li><li><a href="../commands/config.html">config</a></li><li><a href="../commands/status.html" aria-current="page">status</a></li><li><a href="../commands/doctor.html">doctor</a></li><li><a href="../commands/repair.html">repair</a></li></ul>
+<h2>Save and read sessions</h2><ul><li><a href="../commands/sync.html">sync</a></li><li><a href="../commands/list.html">list</a></li><li><a href="../commands/summary.html">summary</a></li><li><a href="../commands/search.html">search</a></li><li><a href="../commands/show.html">show</a></li><li><a href="../commands/digest.html">digest</a></li><li><a href="../commands/recap.html">recap</a></li><li><a href="../commands/export.html">export</a></li><li><a href="../commands/retain.html">retain</a></li><li><a href="../commands/audit.html">audit</a></li></ul>
+<h2>Memory</h2><ul><li><a href="../commands/memory.html">memory</a></li></ul>
+<h2>Turn sessions into knowledge</h2><ul><li><a href="../commands/mine.html">mine</a></li><li><a href="../commands/letters.html">letters</a></li><li><a href="../commands/schedule.html">schedule</a></li><li><a href="../commands/handoff.html">handoff</a></li><li><a href="../commands/agent.html">agent</a></li></ul>
+<h2>Maintenance</h2><ul><li><a href="../commands/clean.html">clean</a></li><li><a href="../commands/loggers.html">loggers</a></li><li><a href="../commands/files.html">files</a></li><li><a href="../commands/commit.html">commit</a></li></ul>
+<h2>Manual and shell</h2><ul><li><a href="../commands/man.html">man</a></li><li><a href="../commands/completion.html">completion</a></li><li><a href="../commands/version.html">version</a></li></ul>
+<h2>Internal (called by the agents)</h2><ul><li><a href="../commands/hook.html">hook</a></li><li><a href="../commands/notify.html">notify</a></li></ul>
+<h2>Reference</h2><ul><li><a href="../configuration.html">Settings (backfill.toml)</a></li><li><a href="../environment.html">Environment and files</a></li></ul>
+</nav>
+<main id="content">
+<article>
+<h1>backfill status</h1>
+<p class="lead">Installation state and what is logged for the project.</p>
+<h2 id="synopsis">Synopsis</h2>
+<pre><code>backfill status [--project PATH] [--json] [--map] [--all]</code></pre>
+<h2 id="description">Description</h2>
+<p>Show the installation and what is logged for this project: the version, whether the hooks run the same code, the log folders with sessions, turns and size, and earlier history that is waiting to be imported.</p>
+<p><code class="nb">--map</code> shows how everything is connected instead: the hooks and the runtime copy they run, the data folder, project memory and where each agent reads it from, the letter folders, the digest inbox and schedule, older loggers that are in the way, and the storage the project&#x27;s artifacts use in the agents&#x27; homes and in the repository. With <code class="nb">--all</code> it shows every registered project: the machine once, the map most projects share once, and for each project only what differs.</p>
+<h2 id="options">Options</h2>
+<dl class="options">
+<dt id="opt-project"><code>--project</code> <var>PATH</var></dt>
+<dd>Project folder (default: the current directory&#x27;s project).</dd>
+<dt id="opt-json"><code>--json</code></dt>
+<dd>Machine-readable output.</dd>
+<dt id="opt-map"><code>--map</code></dt>
+<dd>Show how everything is connected: hooks, runtime, memory, letters, digests, loggers.</dd>
+<dt id="opt-all"><code>--all</code></dt>
+<dd>Every project logged on this machine.</dd>
+</dl>
+<h2 id="exit-status">Exit status</h2>
+<ul><li><code class="nb">0</code>: success.</li><li><code class="nb">1</code>: the command ran but found a problem: a failed check (<code class="nb">doctor</code>, <code class="nb">letters check</code>, <code class="nb">handoff --check</code>, <code class="nb">mine --check-secrets</code>, <code class="nb">audit --strict</code>), or something it was asked to do could not be done.</li><li><code class="nb">2</code>: the command line or an input was invalid (an unknown option value, a folder that is not a project, a file that cannot be read).</li></ul>
+<h2 id="examples">Examples</h2>
+<pre><code>backfill status</code></pre>
+<p>Installation and this project&#x27;s logs.</p>
+<pre><code>backfill status --map</code></pre>
+<p>How hooks, memory, letters and loggers are connected here.</p>
+<pre><code>backfill status --all --json</code></pre>
+<p>Every logged project, for a script.</p>
+<h2 id="see-also">See also</h2>
+<p><a href="../index.html">All commands</a>, <a href="doctor.html">backfill doctor</a>, <a href="list.html">backfill list</a>, <a href="summary.html">backfill summary</a>, <a href="loggers.html">backfill loggers</a></p>
+</article>
+</main>
+</div>
+<footer>Copyright (c) 2026 Dausuva Labs. Released under the Apache-2.0 license. Generated by scripts/build_docs.py; do not edit.</footer>
+</body>
+</html>

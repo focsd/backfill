@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
+"""Shared fixtures: a temporary home, agent homes and project, so no test ever touches the real ``~/.claude``, ``~/.codex`` or ``~/.backfill``."""
+
 from __future__ import annotations
 
 import json

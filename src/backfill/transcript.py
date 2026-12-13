@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Reading Claude Code transcripts (JSON lines) and turning them into summaries and readable markdown."""
 
 from __future__ import annotations
@@ -71,6 +74,9 @@ def offset_after_lines(path: Path, lines: int) -> int:
 
 
 def message_blocks(entry: Mapping[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+    """The role and content blocks of a transcript entry; a plain string becomes one text block, and an entry without a message gives
+    ``('', [])``.
+    """
     message = entry.get("message")
     if not isinstance(message, dict):
         return "", []
@@ -84,6 +90,7 @@ def message_blocks(entry: Mapping[str, Any]) -> tuple[str, list[dict[str, Any]]]
 
 
 def preview(value: Any, limit: int = PREVIEW_LIMIT) -> str:
+    """A short text for a value: strings as they are, anything else as JSON, cut to ``limit`` characters with ``...``."""
     try:
         text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
     except (TypeError, ValueError):
@@ -118,6 +125,9 @@ def is_real_user_text(entry: Mapping[str, Any], text: str) -> bool:
 
 
 def summarize_entries(entries: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Reduce transcript entries to the facts kept about a session: entry count, title, the user and assistant messages with their
+    counts, the models used, the tool calls with previews of their input, tool results and errors, and the amount of thinking.
+    """
     user_messages: list[str] = []
     assistant_messages: list[str] = []
     tool_calls: list[dict[str, str]] = []
@@ -177,12 +187,16 @@ def summarize_entries(entries: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def cut(text: str, limit: int) -> str:
+    """``text`` limited to ``limit`` characters; a longer text gets a note saying how much was cut and that the full text is in
+    ``transcripts/``.
+    """
     if len(text) <= limit:
         return text
     return f"{text[:limit]}\n[... {len(text) - limit} more characters; the full text is in transcripts/]"
 
 
 def fenced(text: str, language: str = "") -> str:
+    """``text`` in a markdown code fence, with a fence longer than any run of backticks inside it."""
     fence = "```"
     while fence in text:
         fence += "`"

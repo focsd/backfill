@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Codex: notify + lifecycle-hook handler, ``config.toml`` / ``hooks.json`` installation, and import of rollouts."""
 
 from __future__ import annotations
@@ -38,9 +41,10 @@ from backfill.transcript import cut, fenced, preview
 from backfill.util import (
     Context,
     append_jsonl,
-    backup_file,
+    backup_to,
     iso_utc_now,
     read_json,
+    record_error,
     same_path,
     write_json,
     write_text_atomic,
@@ -64,6 +68,7 @@ STATUS_PREFIX = "backfill: "
 
 
 def instructions_path(home: Path) -> Path:
+    """A Codex home's user instruction file (``AGENTS.md``), where backfill's instruction block goes."""
     return home / "AGENTS.md"
 
 
@@ -92,9 +97,13 @@ def _is_real_user_text(text: str) -> bool:
 
 
 class CodexAdapter:
+    """The Codex side of logging: summarises and renders its rollout files (see ``Adapter`` in ``core``)."""
     name = NAME
 
     def summarize(self, entries: list[dict[str, Any]]) -> dict[str, Any]:
+        """Reduce the rollout entries to the session facts: the user and assistant messages, tool calls and results, the models used
+        and the token usage (input without its cached part, output, and cache read).
+        """
         users: list[str] = []
         assistants: list[str] = []
         calls: list[dict[str, str]] = []
@@ -140,6 +149,9 @@ class CodexAdapter:
         }
 
     def render(self, entries: list[dict[str, Any]], state: dict[str, Any], config: Mapping[str, Any]) -> str:
+        """Render the rollout entries as the readable markdown history, applying the text, tool-input and tool-output limits and the
+        ``exclude_tools`` setting.
+        """
         text_limit = int(config.get("markdown_text_limit", 20000))
         input_limit = int(config.get("markdown_tool_input_limit", 2000))
         output_limit = int(config.get("markdown_tool_output_limit", 4000))
@@ -211,6 +223,7 @@ ADAPTER: Adapter = CodexAdapter()
 
 
 def rollout_dirs(ctx: Context) -> list[Path]:
+    """The folders where Codex keeps rollout files: ``sessions`` and ``archived_sessions`` in its home."""
     return [ctx.codex_home / "sessions", ctx.codex_home / "archived_sessions"]
 
 
@@ -228,6 +241,7 @@ def read_session_meta(path: Path) -> dict[str, Any]:
 
 
 def find_rollout(ctx: Context, session_id: str) -> Path | None:
+    """The rollout file of a session id (the last match by name), or ``None``."""
     for base in rollout_dirs(ctx):
         if base.is_dir():
             matches = sorted(base.rglob(f"rollout-*{session_id}*.jsonl"))
@@ -251,15 +265,19 @@ def scan_rollouts(ctx: Context) -> list[tuple[Path, str, str]]:
 
 
 def rollouts_for(root: Path, ctx: Context, scanned: list[tuple[Path, str, str]] | None = None) -> list[tuple[Path, str, str]]:
+    """The rollouts that belong to a project: those whose working directory resolves to ``root``. ``scanned`` is a scan done earlier,
+    so many projects can share one.
+    """
     result = []
     for path, session_id, cwd in scanned if scanned is not None else scan_rollouts(ctx):
-        found = find_root(cwd, ctx.env, ctx.home) if Path(cwd).exists() else None
+        found = find_root(cwd, ctx.env, ctx.home, ctx.shared_root) if Path(cwd).exists() else None
         if found is not None and same_path(found, root):
             result.append((path, session_id, cwd))
     return result
 
 
 def unlogged_sessions(layout: Layout, ctx: Context) -> list[str]:
+    """The ids of the project's Codex sessions that backfill has not saved yet (no state and no transcript copy)."""
     return [sid for _, sid, _ in rollouts_for(layout.root, ctx) if not layout.state_path(sid).exists() and not layout.transcript_path(sid).exists()]
 
 
@@ -267,10 +285,12 @@ def unlogged_sessions(layout: Layout, ctx: Context) -> list[str]:
 
 
 def event_name(payload: Mapping[str, Any]) -> str:
+    """The name of a Codex event payload (``type``, else ``hook_event_name``), or ``unknown``."""
     return str(payload.get("type") or payload.get("hook_event_name") or "unknown")
 
 
 def session_identifier(payload: Mapping[str, Any], env: Mapping[str, str]) -> str:
+    """The session id of a Codex event, taken from the environment or the payload (thread id first, then session id, then turn id)."""
     for candidate in (
         env.get("CODEX_THREAD_ID"), payload.get("thread-id"), payload.get("thread_id"), env.get("CODEX_SESSION_ID"),
         payload.get("session_id"), payload.get("turn-id"), payload.get("turn_id"),
@@ -287,7 +307,7 @@ def handle_payload(payload: Mapping[str, Any], ctx: Context | None = None, *, so
     is_turn = name == "agent-turn-complete"
     if not (is_turn or name in SUPPORTED_EVENTS):
         return None
-    root = find_root(str(payload.get("cwd") or "") or None, ctx.env, ctx.home)
+    root = find_root(str(payload.get("cwd") or "") or None, ctx.env, ctx.home, ctx.shared_root)
     if root is None or skip_reason(root, ctx, NAME):
         return None
 
@@ -383,6 +403,13 @@ def _process(payload, name, is_turn, source, ctx, root, config, redactor, layout
     write_json(layout.log_dir / "latest-session.json", read_json(layout.state_path(session_id)))
     write_index(layout)
     registry_touch(ctx, root, NAME, session_id)
+    if is_turn or name == "SessionEnd":
+        try:
+            from backfill import nudge
+
+            nudge.consider(ctx, root, config, NAME, session_id, read_json(layout.state_path(session_id)) or {}, layout.history_path(session_id), ending=name == "SessionEnd")
+        except Exception as exc:  # noqa: BLE001  the reminder never gets in the way of logging
+            record_error(ctx, exc)
     return output
 
 
@@ -400,6 +427,9 @@ def run_previous_notify(previous: list[str], payload_text: str) -> None:
 
 
 def discover_homes(ctx: Context, *, extra: Iterable[Path] = (), jetbrains: bool = True) -> list[Path]:
+    """Every Codex home to configure: the main one, ``extra`` ones, and with ``jetbrains`` the Codex homes of JetBrains IDEs found in
+    their cache folders. Duplicates are removed.
+    """
     homes = [ctx.codex_home, *extra]
     if jetbrains:
         env = ctx.env
@@ -422,6 +452,9 @@ def discover_homes(ctx: Context, *, extra: Iterable[Path] = (), jetbrains: bool 
 
 
 def notify_command(ctx: Context, python_exe: str, previous: list[str] | None = None) -> list[str]:
+    """The ``notify`` command backfill registers: the Python, the launcher and ``notify``; ``previous`` is kept chained behind it
+    through ``--previous-notify``.
+    """
     command = [python_exe, str(ctx.launcher), "notify"]
     if previous:
         command += ["--previous-notify", json.dumps(previous, separators=(",", ":"))]
@@ -434,14 +467,17 @@ def _base_name(part: str) -> str:
 
 
 def is_backfill_notify(command: list[str]) -> bool:
+    """Whether a notify command is backfill's own (it runs ``run.py`` with ``notify``)."""
     return "notify" in command and any(_base_name(part) == "run.py" for part in command)
 
 
 def is_legacy_notify(command: list[str]) -> bool:
+    """Whether a notify command runs one of the older Codex loggers."""
     return bool({_base_name(part).lower() for part in command} & LEGACY_NOTIFY_NAMES)
 
 
 def parse_previous(command: list[str]) -> list[str] | None:
+    """The command nested in a notify command's ``--previous-notify`` argument; ``None`` when it is missing or not a list of strings."""
     if "--previous-notify" not in command:
         return None
     index = command.index("--previous-notify")
@@ -479,6 +515,7 @@ def with_previous(command: list[str], previous: list[str] | None) -> list[str]:
 
 
 def rebuild_chain(links: list[list[str]]) -> list[str]:
+    """Put a notify chain back together from its links, outermost first, each link keeping the next one as its ``--previous-notify``."""
     result = links[-1]
     for outer in reversed(links[:-1]):
         result = with_previous(outer, result)
@@ -486,6 +523,7 @@ def rebuild_chain(links: list[list[str]]) -> list[str]:
 
 
 def managed_index(links: list[list[str]]) -> int | None:
+    """The position of the first link in a notify chain that is backfill's or an older logger's; ``None`` when there is none."""
     for index, link in enumerate(links):
         if is_backfill_notify(link) or is_legacy_notify(link):
             return index
@@ -500,6 +538,9 @@ def unwrap_legacy(command: list[str]) -> list[str] | None:
 
 
 def parse_notify(content: str) -> tuple[list[str] | None, re.Match[str] | None]:
+    """The ``notify`` command of a ``config.toml`` text and the regex match of its line; ``(None, None)`` when there is none. Raises
+    ``ValueError`` when it is not an array of strings.
+    """
     match = re.search(r"(?m)^notify[ \t]*=[ \t]*(\[[^\r\n]*\])[ \t]*$", content)
     if not match:
         return None, None
@@ -534,6 +575,7 @@ def merge_notify(content: str, ctx: Context, python_exe: str) -> tuple[str, str,
 
 
 def lifecycle_handler(ctx: Context, python_exe: str, event: str) -> dict[str, Any]:
+    """The hook handler registered for one Codex lifecycle event; every event except start and end runs asynchronously."""
     command = command_line([python_exe, str(ctx.launcher), "hook", NAME])
     handler: dict[str, Any] = {
         "type": "command", "command": command, "commandWindows": command, "timeout": 30,
@@ -557,6 +599,10 @@ def _is_managed_handler(handler: Any) -> bool:
 
 
 def merge_lifecycle_hooks(existing: dict[str, Any], ctx: Context, python_exe: str, profile: str) -> tuple[dict[str, Any], str]:
+    """Add backfill's handlers for the events of the capture ``profile`` to a ``hooks.json`` content, replacing earlier copies and
+    older loggers' handlers and leaving other hooks alone. Returns the new content and ``updated`` or ``already-configured``; raises
+    ``ValueError`` for an unknown profile or a malformed file.
+    """
     if profile not in CODEX_PROFILES:
         raise ValueError(f"unknown capture profile: {profile}")
     result = json.loads(json.dumps(existing))
@@ -589,6 +635,9 @@ def merge_lifecycle_hooks(existing: dict[str, Any], ctx: Context, python_exe: st
 
 
 def strip_lifecycle_hooks(existing: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    """Remove backfill's and the older loggers' handlers from a ``hooks.json`` content. Returns the new content and how many handlers
+    were removed.
+    """
     result = json.loads(json.dumps(existing))
     hooks = result.get("hooks")
     removed = 0
@@ -629,6 +678,10 @@ def install(
     ctx: Context, *, python_exe: str | None = None, instructions: bool = True, profile: str = "standard",
     homes: list[Path] | None = None, dry_run: bool = False,
 ) -> dict[str, Any]:
+    """Register backfill in every Codex home: the ``notify`` entry (an existing foreign command stays chained behind it), the lifecycle
+    hooks of the capture ``profile`` and the instruction block, backing up each changed file first. With ``dry_run`` nothing is
+    written. Returns what was or would be changed per home.
+    """
     python_exe = python_exe or system_python()
     targets = homes or discover_homes(ctx)
     report: dict[str, Any] = {"agent": NAME, "profile": profile, "homes": []}
@@ -643,17 +696,17 @@ def install(
         if not dry_run:
             home.mkdir(parents=True, exist_ok=True)
             if new_content != content:
-                entry["config_backup"] = str(backup_file(config_path) or "")
+                entry["config_backup"] = str(backup_to(config_path, ctx.shared_root / "backups") or "")
                 write_text_atomic(config_path, new_content)
             if new_hooks != existing_hooks:
-                entry["hooks_backup"] = str(backup_file(hooks_path) or "")
+                entry["hooks_backup"] = str(backup_to(hooks_path, ctx.shared_root / "backups") or "")
                 write_text_atomic(hooks_path, json.dumps(new_hooks, ensure_ascii=False, indent=2) + "\n")
             if instructions:
                 path = instructions_path(home)
                 current = path.read_text(encoding="utf-8") if path.exists() else ""
                 updated = with_instruction_block(current)
                 if updated != current:
-                    entry["instructions_backup"] = str(backup_file(path) or "")
+                    entry["instructions_backup"] = str(backup_to(path, ctx.shared_root / "backups") or "")
                     write_text_atomic(path, updated)
         report["homes"].append(entry)
     if not dry_run:
@@ -681,7 +734,7 @@ def uninstall(ctx: Context) -> dict[str, Any]:
                     restored = with_previous(outer, restored)
                 replacement = f"notify = {json.dumps(restored)}" if restored else ""
                 new = content[: match.start()] + replacement + content[match.end():]
-                backup_file(config_path)
+                backup_to(config_path, ctx.shared_root / "backups")
                 write_text_atomic(config_path, new.lstrip("\n") if not restored else new)
                 entry["notify_removed"] = True
         hooks_path = home / "hooks.json"
@@ -689,7 +742,7 @@ def uninstall(ctx: Context) -> dict[str, Any]:
             existing_hooks = _load_hooks(hooks_path)
             stripped, removed = strip_lifecycle_hooks(existing_hooks)
             if removed:
-                backup_file(hooks_path)
+                backup_to(hooks_path, ctx.shared_root / "backups")
                 write_text_atomic(hooks_path, json.dumps(stripped, ensure_ascii=False, indent=2) + "\n")
             entry["hooks_removed"] = removed
         path = instructions_path(home)
@@ -697,7 +750,7 @@ def uninstall(ctx: Context) -> dict[str, Any]:
             text = path.read_text(encoding="utf-8")
             cleaned = without_instruction_block(text)
             if cleaned != text:
-                backup_file(path)
+                backup_to(path, ctx.shared_root / "backups")
                 write_text_atomic(path, cleaned)
                 entry["instructions_removed"] = True
         report["homes"].append(entry)
@@ -705,6 +758,9 @@ def uninstall(ctx: Context) -> dict[str, Any]:
 
 
 def installation(ctx: Context) -> dict[str, Any]:
+    """The state of the Codex installation as a dict: per home whether it exists, the notify state, the registered lifecycle hooks, the
+    instruction block and any problem reading its files.
+    """
     homes = []
     for home in discover_homes(ctx):
         info: dict[str, Any] = {"home": str(home), "exists": home.is_dir(), "notify": "missing", "hooks_registered": [], "error": None}
@@ -770,6 +826,9 @@ def backfill(root: Path, ctx: Context, rollouts: list[tuple[Path, str, str]] | N
 
 
 def backfill_all(ctx: Context) -> dict[str, Any]:
+    """Save the earlier Codex sessions of every project found in the rollouts, grouping them by project; sessions whose folder is gone
+    or whose project is skipped are listed with the reason.
+    """
     grouped: dict[Path, list[tuple[Path, str, str]]] = {}
     skipped: list[dict[str, str]] = []
     for item in scan_rollouts(ctx):
@@ -777,7 +836,7 @@ def backfill_all(ctx: Context) -> dict[str, Any]:
         if not Path(cwd).is_dir():
             skipped.append({"source": str(item[0]), "reason": "working directory missing"})
             continue
-        root = find_root(cwd, ctx.env, ctx.home)
+        root = find_root(cwd, ctx.env, ctx.home, ctx.shared_root)
         reason = skip_reason(root, ctx, NAME) if root else "no project root"
         if root is None or reason:
             skipped.append({"source": str(item[0]), "reason": reason})

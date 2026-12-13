@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Working with the logs of a project: summary, search, show, digest, export, retention and the secret audit."""
 
 from __future__ import annotations
@@ -18,14 +21,44 @@ DAILY_NAME = re.compile(r"^(events|turns|sessions)-(\d{4}-\d{2}-\d{2})\.jsonl$")
 
 
 def layouts_for(root: Path, ctx: Context, *, existing_only: bool = True) -> list[Layout]:
+    """The log layouts of a project: one per enabled agent, only those whose log folder exists unless ``existing_only`` is false."""
     config = load_config(ctx, root)
     layouts = [Layout(root, agent, config) for agent in AGENTS]
     return [layout for layout in layouts if layout.log_dir.is_dir()] if existing_only else layouts
 
 
+STAMP = re.compile(r"(?m)^## (?:User|Assistant)\b[^\n]*?_\((\d{4}-\d{2}-\d{2}T[0-9:.]+Z?)\)_")
+TAIL_BYTES = 131072
+
+
+def real_activity(history: Path) -> str:
+    """When a session really last did something: the newest time stamp in the tail of its readable history ('' when there is none).
+    The state's ``last_seen_at`` is refreshed whenever ``sync`` or ``install`` saves the session again, so it says when backfill last
+    looked, not when the work happened."""
+    try:
+        with history.open("rb") as handle:
+            handle.seek(0, 2)
+            handle.seek(max(0, handle.tell() - TAIL_BYTES))
+            tail = handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return ""
+    for stamp in reversed(STAMP.findall(tail)):
+        moment = parse_time(stamp)
+        if moment:
+            return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return ""
+
+
 def session_states(layout: Layout) -> list[dict[str, Any]]:
+    """The saved state of every session, oldest activity first. ``last_seen_at`` is the session's real last activity (see ``real_activity``);
+    the time backfill last saved it stays available as ``saved_at``."""
     states = [read_json(path) for path in layout.state.glob("*.json")] if layout.state.is_dir() else []
     states = [s for s in states if s.get("session_id")]
+    for state in states:
+        real = real_activity(layout.history_path(str(state["session_id"])))
+        if real:
+            state["saved_at"] = state.get("last_seen_at")
+            state["last_seen_at"] = real
     states.sort(key=lambda s: str(s.get("last_seen_at") or ""))
     return states
 
@@ -113,6 +146,9 @@ def digest(root: Path, ctx: Context, sessions: int = 3) -> str:
 
 
 def summary(root: Path, ctx: Context, days: int = 14) -> dict[str, Any]:
+    """Counts for ``backfill summary``: per agent the sessions, turns, tool calls, tokens and size of all logs, plus the number of
+    sessions per day over the last ``days`` days and the most used models.
+    """
     cutoff = datetime.now(UTC) - timedelta(days=days)
     per_agent: dict[str, Any] = {}
     per_day: Counter[str] = Counter()
@@ -188,6 +224,9 @@ def recap(ctx: Context, roots: list[Path], since: datetime) -> str:
 
 
 def search(root: Path, ctx: Context, query: str, *, limit: int = 30, agent: str | None = None) -> list[dict[str, Any]]:
+    """Find ``query`` (case-insensitive) in the readable histories, newest history first; each hit names the agent, session, file, line
+    and the clipped line. Stops after ``limit`` hits; ``agent`` restricts it to one agent.
+    """
     needle = query.casefold()
     hits: list[dict[str, Any]] = []
     for layout in layouts_for(root, ctx):
@@ -225,6 +264,9 @@ def find_history(root: Path, ctx: Context, prefix: str | None) -> Path | None:
 
 
 def export_project(root: Path, ctx: Context, output: Path) -> dict[str, Any]:
+    """Write every file of the project's log folders (temporary and lock files excluded) into the zip ``output``, with paths relative
+    to the project. Raises ``FileNotFoundError`` when nothing is logged. Returns the archive path, file count and size.
+    """
     layouts = layouts_for(root, ctx)
     if not layouts:
         raise FileNotFoundError(f"no backfill logs in {root}")
@@ -240,6 +282,9 @@ def export_project(root: Path, ctx: Context, output: Path) -> dict[str, Any]:
 
 
 def retention_candidates(root: Path, ctx: Context, days: int, *, include_sessions: bool = False) -> list[Path]:
+    """The files ``backfill retain`` would delete: daily journals older than ``days`` days and, with ``include_sessions``, every file
+    of sessions whose last activity is older. Raises ``ValueError`` below one day.
+    """
     if days < 1:
         raise ValueError("retention days must be at least 1")
     cutoff = datetime.now(UTC) - timedelta(days=days)
@@ -258,6 +303,7 @@ def retention_candidates(root: Path, ctx: Context, days: int, *, include_session
 
 
 def apply_retention(paths: list[Path], root: Path) -> int:
+    """Delete ``paths`` (refusing any outside ``root``), then remove month folders left empty. Returns how many were deleted."""
     import shutil
 
     removed = 0

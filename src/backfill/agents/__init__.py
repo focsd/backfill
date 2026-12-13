@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Per-agent code: hook handling, installation into the agent's config, and importing existing history."""
 
 from __future__ import annotations

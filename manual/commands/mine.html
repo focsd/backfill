@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>backfill mine - backfill manual</title>
+<meta name="description" content="Find knowledge-mining material (prompts, letters, artifacts) in the saved histories; read-only.">
+<meta name="generator" content="backfill 0.4.0 scripts/build_docs.py">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" type="text/markdown" href="mine.md">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "backfill mine", "description": "Find knowledge-mining material (prompts, letters, artifacts) in the saved histories; read-only.", "inLanguage": "en", "about": {"@type": "SoftwareApplication", "name": "backfill", "softwareVersion": "0.4.0", "license": "https://www.apache.org/licenses/LICENSE-2.0"}}</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site"><a class="brand" href="../index.html">backfill manual</a><span class="meta">version 0.4.0 &middot; <a href="../commands.json">commands.json</a> &middot; <a href="../llms.txt">llms.txt</a></span></header>
+<div class="layout">
+<nav class="side" aria-label="Manual">
+<ul><li><a href="../index.html">Overview</a></li></ul>
+<h2>Set up and check</h2><ul><li><a href="../commands/install.html">install</a></li><li><a href="../commands/uninstall.html">uninstall</a></li><li><a href="../commands/init.html">init</a></li><li><a href="../commands/on.html">on</a></li><li><a href="../commands/off.html">off</a></li><li><a href="../commands/config.html">config</a></li><li><a href="../commands/status.html">status</a></li><li><a href="../commands/doctor.html">doctor</a></li><li><a href="../commands/repair.html">repair</a></li></ul>
+<h2>Save and read sessions</h2><ul><li><a href="../commands/sync.html">sync</a></li><li><a href="../commands/list.html">list</a></li><li><a href="../commands/summary.html">summary</a></li><li><a href="../commands/search.html">search</a></li><li><a href="../commands/show.html">show</a></li><li><a href="../commands/digest.html">digest</a></li><li><a href="../commands/recap.html">recap</a></li><li><a href="../commands/export.html">export</a></li><li><a href="../commands/retain.html">retain</a></li><li><a href="../commands/audit.html">audit</a></li></ul>
+<h2>Memory</h2><ul><li><a href="../commands/memory.html">memory</a></li></ul>
+<h2>Turn sessions into knowledge</h2><ul><li><a href="../commands/mine.html" aria-current="page">mine</a></li><li><a href="../commands/letters.html">letters</a></li><li><a href="../commands/schedule.html">schedule</a></li><li><a href="../commands/handoff.html">handoff</a></li><li><a href="../commands/agent.html">agent</a></li></ul>
+<h2>Maintenance</h2><ul><li><a href="../commands/clean.html">clean</a></li><li><a href="../commands/loggers.html">loggers</a></li><li><a href="../commands/files.html">files</a></li><li><a href="../commands/commit.html">commit</a></li></ul>
+<h2>Manual and shell</h2><ul><li><a href="../commands/man.html">man</a></li><li><a href="../commands/completion.html">completion</a></li><li><a href="../commands/version.html">version</a></li></ul>
+<h2>Internal (called by the agents)</h2><ul><li><a href="../commands/hook.html">hook</a></li><li><a href="../commands/notify.html">notify</a></li></ul>
+<h2>Reference</h2><ul><li><a href="../configuration.html">Settings (backfill.toml)</a></li><li><a href="../environment.html">Environment and files</a></li></ul>
+</nav>
+<main id="content">
+<article>
+<h1>backfill mine</h1>
+<p class="lead">Find knowledge-mining material (prompts, letters, artifacts) in the saved histories; read-only.</p>
+<h2 id="synopsis">Synopsis</h2>
+<pre><code>backfill mine [--project PATH] [--all] [--since WHEN] [--format {md|json}]
+    [--max-prompt N] [--dry-run] [--check-secrets [FILE ...]] [--staged]
+    [--rank] [--explain] [--limit N] [--review] [--decide ID ACTION]
+    [--eval [LABELS]] [--digest] [--quiet] [--print-prompt]
+    [--mode {DIGEST|CAPTURE}] [--push {yes|no}] [--inbox DIR] [--reindex]</code></pre>
+<h2 id="description">Description</h2>
+<p>Knowledge mining looks through the saved histories for what should not be lost: prompts that ask for knowledge to be captured (<code class="nb">strong</code> when they ask for capture and name knowledge, <code class="nb">loose</code> otherwise), post-mortem letters and knowledge artifacts such as handoffs and plans. A plain scan is read-only and redacted, and remembers when it last ran, so the next scan starts there. <code class="nb">--since</code> overrides that: <code class="nb">today</code>, <code class="nb">yesterday</code>, <code class="nb">36h</code>, <code class="nb">7d</code>, <code class="nb">2w</code> or <code class="nb">YYYY-MM-DD</code> (a date starts at midnight UTC).</p>
+<p>The ranking mode (<code class="nb">--rank</code>) orders the candidates by signals (words, corrections, the same instruction in several projects, sessions that wrote documents and committed) using a local index in <code class="nb">~/.backfill/</code>. <code class="nb">--review</code> goes through the pending candidates one by one in a terminal: accept (writes a project memory file), promote (global memory), reject (remembered for good) or skip. <code class="nb">--decide ID ACTION</code> does one without prompting, and <code class="nb">--eval</code> measures the ranking against your decisions and an optional labels file.</p>
+<p><code class="nb">--digest</code> writes today&#x27;s digest to the project&#x27;s inbox with no agent involved (nothing is written when nothing is new). <code class="nb">--print-prompt</code> prints the knowledge-mining prompt, which <code class="nb">--mode DIGEST</code> (one dated file, never pushes) or <code class="nb">CAPTURE</code> (updates the curated documents) fills in. <code class="nb">--check-secrets FILE...</code> exits 1 when the files, or with <code class="nb">--staged</code> the staged changes, hold something that looks like a secret.</p>
+<h2 id="options">Options</h2>
+<dl class="options">
+<dt id="opt-project"><code>--project</code> <var>PATH</var></dt>
+<dd>Project folder (default: the current directory&#x27;s project).</dd>
+<dt id="opt-all"><code>--all</code></dt>
+<dd>Every project logged on this machine.</dd>
+<dt id="opt-since"><code>--since</code> <var>WHEN</var></dt>
+<dd>Start at today, yesterday, 36h, 7d, 2w or YYYY-MM-DD (default: since the last run).</dd>
+<dt id="opt-format"><code>--format</code> <var>{md|json}</var></dt>
+<dd>Output format. Default: <code class="nb">md</code>.</dd>
+<dt id="opt-max-prompt"><code>--max-prompt</code> <var>N</var></dt>
+<dd>Characters of each prompt shown (default 300).</dd>
+<dt id="opt-dry-run"><code>--dry-run</code></dt>
+<dd>Do not move the last-run mark.</dd>
+<dt id="opt-check-secrets"><code>--check-secrets</code> <var>FILE</var></dt>
+<dd>Instead of mining: exit 1 if these files hold secrets.</dd>
+<dt id="opt-staged"><code>--staged</code></dt>
+<dd>With --check-secrets: also check the staged git changes of the project.</dd>
+<dt id="opt-rank"><code>--rank</code></dt>
+<dd>Rank candidates by signals (words, corrections, repeats across projects, sessions that wrote docs) using the local index.</dd>
+<dt id="opt-explain"><code>--explain</code></dt>
+<dd>With --rank: show the reasons behind each score.</dd>
+<dt id="opt-limit"><code>--limit</code> <var>N</var></dt>
+<dd>With --rank/--review: how many candidates (default 20).</dd>
+<dt id="opt-review"><code>--review</code></dt>
+<dd>Go through pending candidates: accept (project memory), promote (global memory), reject, skip.</dd>
+<dt id="opt-decide"><code>--decide</code> <var>ID ACTION</var></dt>
+<dd>Decide one candidate without prompting: accept | promote | reject.</dd>
+<dt id="opt-eval"><code>--eval</code> <var>[LABELS]</var></dt>
+<dd>Precision of the ranking against your review decisions, and against a JSON file of labels if you pass one ({&quot;labels&quot;: {&quot;&lt;session&gt;@&lt;UTC minute&gt;&quot;: &quot;relevant|noise&quot;}}).</dd>
+<dt id="opt-digest"><code>--digest</code></dt>
+<dd>Write today&#x27;s digest (candidates, letters, artifacts since the last digest) to the inbox of this project; no agent involved.</dd>
+<dt id="opt-quiet"><code>--quiet</code></dt>
+<dd>With --digest: print nothing (for scheduled runs).</dd>
+<dt id="opt-print-prompt"><code>--print-prompt</code></dt>
+<dd>Print the knowledge-mining prompt (the one to paste into a session or a scheduled job).</dd>
+<dt id="opt-mode"><code>--mode</code> <var>{DIGEST|CAPTURE}</var></dt>
+<dd>With --print-prompt: DIGEST writes one dated inbox file, CAPTURE updates the curated docs. Default: <code class="nb">DIGEST</code>.</dd>
+<dt id="opt-push"><code>--push</code> <var>{yes|no}</var></dt>
+<dd>With --print-prompt: may the run push (CAPTURE only; default no).</dd>
+<dt id="opt-inbox"><code>--inbox</code> <var>DIR</var></dt>
+<dd>Where a digest is written, relative to the project (--print-prompt, --digest). Default: <code class="nb">docs/knowledge/inbox</code>.</dd>
+<dt id="opt-reindex"><code>--reindex</code></dt>
+<dd>Delete the local index first and rebuild it.</dd>
+</dl>
+<h2 id="exit-status">Exit status</h2>
+<ul><li><code class="nb">0</code>: success.</li><li><code class="nb">1</code>: the command ran but found a problem: a failed check (<code class="nb">doctor</code>, <code class="nb">letters check</code>, <code class="nb">handoff --check</code>, <code class="nb">mine --check-secrets</code>, <code class="nb">audit --strict</code>), or something it was asked to do could not be done.</li><li><code class="nb">2</code>: the command line or an input was invalid (an unknown option value, a folder that is not a project, a file that cannot be read).</li></ul>
+<h2 id="files">Files</h2>
+<ul><li><code class="nb">~/.backfill/mine-index.sqlite</code>, <code class="nb">~/.backfill/mine-state.json</code>, <code class="nb">~/.backfill/mine-decisions.json</code></li><li><code class="nb">docs/knowledge/inbox/</code> (digests)</li></ul>
+<h2 id="examples">Examples</h2>
+<pre><code>backfill mine --since 7d</code></pre>
+<p>What asked for knowledge capture in the last week.</p>
+<pre><code>backfill mine --all --rank --explain --limit 10</code></pre>
+<p>The ten best candidates across projects, with the reasons.</p>
+<pre><code>backfill mine --review</code></pre>
+<p>Decide pending candidates in a terminal.</p>
+<pre><code>backfill mine --decide 1a2b3c4d5e6f reject</code></pre>
+<p>Reject one candidate for good.</p>
+<pre><code>backfill mine --digest</code></pre>
+<p>Write today&#x27;s digest into the inbox.</p>
+<pre><code>backfill mine --check-secrets notes.md --staged</code></pre>
+<p>Gate a commit on secrets.</p>
+<h2 id="see-also">See also</h2>
+<p><a href="../index.html">All commands</a>, <a href="letters.html">backfill letters</a>, <a href="schedule.html">backfill schedule</a>, <a href="agent.html">backfill agent</a>, <a href="memory.html">backfill memory</a>, <a href="handoff.html">backfill handoff</a></p>
+</article>
+</main>
+</div>
+<footer>Copyright (c) 2026 Dausuva Labs. Released under the Apache-2.0 license. Generated by scripts/build_docs.py; do not edit.</footer>
+</body>
+</html>

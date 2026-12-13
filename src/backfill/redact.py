@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Removing secrets from anything written to a log.
 
 Best effort and deliberately conservative: it catches well-known credential formats and ``password=...`` style
@@ -13,7 +16,7 @@ from typing import Any
 PATTERNS: tuple[tuple[str, str], ...] = (
     ("private-key", r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----.*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"),
     ("anthropic-key", r"\bsk-ant-[A-Za-z0-9_\-]{20,}"),
-    ("openai-key", r"\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_\-]{32,}"),
+    ("openai-key", r"\bsk-(?!ant-)(?:proj-|svcacct-)?[A-Za-z0-9_\-]{32,}"),
     ("github-token", r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{50,})"),
     ("aws-access-key", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     ("google-api-key", r"\bAIza[0-9A-Za-z_\-]{35}\b"),
@@ -23,11 +26,13 @@ PATTERNS: tuple[tuple[str, str], ...] = (
     ("pypi-token", r"\bpypi-[A-Za-z0-9_\-]{50,}"),
     ("jwt", r"\beyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"),
     ("bearer", r"(?i)\bBearer\s+[A-Za-z0-9._~+/\-]{20,}=*"),
+    ("cf-access-secret", r"(?i)\bCF-Access-Client-Secret\s*[:=]\s*[\"']?[A-Za-z0-9._\-]{8,}"),
+    ("sudo-password", r"(?i)\becho\s+(?:-n\s+)?(?:'[^'\n]+'|\"[^\"\n]+\"|[^\s|]+)\s*\|\s*sudo\s+-S\b"),
     ("url-credentials", r"(?i)\b([a-z][a-z0-9+.\-]*://[^\s/:@\"'\\]+):(?!\[REDACTED)[^\s/@\"'\\]{3,}@"),
 )
 ASSIGNMENT = re.compile(
     r"""(?ix)
-    (\b[\w.\-]*(?:passw(?:or)?d|passphrase|secret|api[_\-]?key|access[_\-]?key|private[_\-]?key|auth[_\-]?token|authorization|\btoken)
+    (\b[\w.\-]*(?:passw(?:or)?d|passphrase|secret|api[_\-]?key|access[_\-]?key|private[_\-]?key|auth[_\-]?token|authorization|(?<![A-Za-z0-9])token)
      [\w.\-]*\s*\\?["']?\s*[:=]\s*\\?["']?)
     (?!\d+\b)([^\s"'\\,;&]{6,})
     """
@@ -36,6 +41,10 @@ SENSITIVE_KEY = re.compile(r"(?i)(pass(?:word|wd)?|secret|api[_\-]?key|access[_\
 
 
 class Redactor:
+    """Removes secrets from text and nested data. Matches of the built-in patterns (private keys, API keys and tokens, URL credentials
+    and more) and of the project's extra patterns are replaced by ``[REDACTED:name]``; a disabled redactor returns its input
+    unchanged.
+    """
     def __init__(self, enabled: bool = True, extra_patterns: Iterable[str] = ()) -> None:
         self.enabled = enabled
         self._compiled: list[tuple[str, re.Pattern[str]]] = []
@@ -48,6 +57,9 @@ class Redactor:
                 continue  # `doctor` reports invalid patterns; logging must not fail because of one
 
     def text(self, value: str) -> str:
+        """``value`` with every secret pattern replaced by ``[REDACTED:name]``, URL credentials masked in place, and the value of an
+        assignment like ``API_TOKEN=...`` replaced by ``[REDACTED:secret]``.
+        """
         if not self.enabled or not value:
             return value
         for name, pattern in self._compiled:
@@ -85,5 +97,6 @@ class Redactor:
 
 
 def redactor_for(config: dict[str, Any]) -> Redactor:
+    """The redactor for a configuration: ``[redact] enabled`` (default on) and ``extra_patterns``."""
     section = config.get("redact", {})
     return Redactor(bool(section.get("enabled", True)), section.get("extra_patterns", []))

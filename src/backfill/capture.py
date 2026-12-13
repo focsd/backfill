@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Copying what an agent keeps for a session into the project's log folder."""
 
 from __future__ import annotations
@@ -93,6 +96,9 @@ def mirror_tree(source: Path, destination: Path) -> int:
 
 
 def git_snapshot(root: Path) -> dict[str, Any]:
+    """The repository state recorded with a session: branch, ``HEAD`` commit and number of changed files; ``None`` values when git is
+    missing or it is no repository.
+    """
     def run(*args: str) -> str | None:
         try:
             result = subprocess.run(

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """``backfill clean``: a map of what the agents keep on this machine, and a safe way to prune it.
 
 Rules that make it safe:
@@ -35,6 +38,9 @@ PROTECTED = {"auth.json", "config.toml", "settings.json", "CLAUDE.md", "AGENTS.m
 
 @dataclass
 class Item:
+    """One thing the agents keep on this machine (a transcript, cache, scratchpad, database or project log folder): its size, newest
+    file, and whether it is a candidate for removal.
+    """
     category: str  # transcripts | caches | scratchpads | databases | project-logs
     label: str
     path: Path
@@ -49,6 +55,7 @@ class Item:
 
 @dataclass
 class Report:
+    """The result of a scan: every item found, the age limit used and the size of backfill's own saved copies."""
     items: list[Item] = field(default_factory=list)
     older_than_days: int = 30
     saved_index_size: int = 0
@@ -81,6 +88,7 @@ def _tree_stats(path: Path) -> tuple[int, int, float]:
 
 
 def log_folders(root: Path) -> Iterator[tuple[str, Path]]:
+    """The backfill log folders (``.claude-logs``, ``.codex-logs`` and older names) that exist in a project, as ``(agent, path)``."""
     for agent, names in LOG_DIR_NAMES.items():
         for name in names:
             if (root / name).is_dir():
@@ -152,6 +160,9 @@ def _session_of(path: Path) -> str | None:
 
 
 def scan(ctx: Context, *, older_than_days: int = 30, scan_roots: list[Path] | None = None) -> Report:
+    """Map what the agents keep on this machine. Candidates are items older than ``older_than_days``; a transcript is a candidate only
+    when backfill holds a complete saved copy. Nothing is changed.
+    """
     report = Report(older_than_days=older_than_days)
     projects = discover_projects(ctx, scan_roots or [])
     index = saved_index(ctx, projects)
@@ -256,6 +267,7 @@ def _scratch_session_folders(ctx: Context) -> list[Path]:
 
 
 def candidates(report: Report, only: tuple[str, ...] = CATEGORIES) -> list[Item]:
+    """The items of the report that are removal candidates, limited to the categories in ``only``."""
     return [item for item in report.items if item.prune and item.category in only]
 
 
@@ -270,6 +282,9 @@ def _guard(item: Item, ctx: Context) -> None:
 
 
 def apply(report: Report, ctx: Context, *, only: tuple[str, ...] = CATEGORIES, delete: bool = False) -> dict[str, Any]:
+    """Remove the candidates: move them to ``<data>/trash/<time>`` with a manifest (so ``restore`` can undo it), or delete them with
+    ``delete``. Never touches protected files; returns counts and bytes.
+    """
     chosen = candidates(report, only)
     stamp = time.strftime("%Y%m%dT%H%M%S")
     trash = ctx.shared_root / "trash" / stamp
@@ -294,6 +309,7 @@ def apply(report: Report, ctx: Context, *, only: tuple[str, ...] = CATEGORIES, d
 
 
 def empty_trash(ctx: Context) -> dict[str, Any]:
+    """Delete the whole trash folder for good; returns the bytes freed."""
     trash = ctx.shared_root / "trash"
     size = folder_size(trash) if trash.is_dir() else 0
     if trash.is_dir():
@@ -318,6 +334,7 @@ def restore(ctx: Context, stamp: str) -> int:
 
 
 def render(report: Report, *, only: tuple[str, ...] = CATEGORIES, top: int = 8) -> str:
+    """Format a report as text: totals per category and the largest items, ``top`` per category."""
     from backfill.util import human_bytes
 
     lines = [f"What the agents keep on this machine (prune candidates are older than {report.older_than_days} days"
@@ -355,6 +372,7 @@ def render(report: Report, *, only: tuple[str, ...] = CATEGORIES, top: int = 8) 
 
 
 def to_json(report: Report) -> dict[str, Any]:
+    """The report as a JSON-ready dict."""
     return {
         "older_than_days": report.older_than_days,
         "items": [

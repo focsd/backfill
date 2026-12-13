@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>backfill install - backfill manual</title>
+<meta name="description" content="Install the hooks for Claude Code and Codex on this machine (every project, automatically).">
+<meta name="generator" content="backfill 0.4.0 scripts/build_docs.py">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" type="text/markdown" href="install.md">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "backfill install", "description": "Install the hooks for Claude Code and Codex on this machine (every project, automatically).", "inLanguage": "en", "about": {"@type": "SoftwareApplication", "name": "backfill", "softwareVersion": "0.4.0", "license": "https://www.apache.org/licenses/LICENSE-2.0"}}</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site"><a class="brand" href="../index.html">backfill manual</a><span class="meta">version 0.4.0 &middot; <a href="../commands.json">commands.json</a> &middot; <a href="../llms.txt">llms.txt</a></span></header>
+<div class="layout">
+<nav class="side" aria-label="Manual">
+<ul><li><a href="../index.html">Overview</a></li></ul>
+<h2>Set up and check</h2><ul><li><a href="../commands/install.html" aria-current="page">install</a></li><li><a href="../commands/uninstall.html">uninstall</a></li><li><a href="../commands/init.html">init</a></li><li><a href="../commands/on.html">on</a></li><li><a href="../commands/off.html">off</a></li><li><a href="../commands/config.html">config</a></li><li><a href="../commands/status.html">status</a></li><li><a href="../commands/doctor.html">doctor</a></li><li><a href="../commands/repair.html">repair</a></li></ul>
+<h2>Save and read sessions</h2><ul><li><a href="../commands/sync.html">sync</a></li><li><a href="../commands/list.html">list</a></li><li><a href="../commands/summary.html">summary</a></li><li><a href="../commands/search.html">search</a></li><li><a href="../commands/show.html">show</a></li><li><a href="../commands/digest.html">digest</a></li><li><a href="../commands/recap.html">recap</a></li><li><a href="../commands/export.html">export</a></li><li><a href="../commands/retain.html">retain</a></li><li><a href="../commands/audit.html">audit</a></li></ul>
+<h2>Memory</h2><ul><li><a href="../commands/memory.html">memory</a></li></ul>
+<h2>Turn sessions into knowledge</h2><ul><li><a href="../commands/mine.html">mine</a></li><li><a href="../commands/letters.html">letters</a></li><li><a href="../commands/schedule.html">schedule</a></li><li><a href="../commands/handoff.html">handoff</a></li><li><a href="../commands/agent.html">agent</a></li></ul>
+<h2>Maintenance</h2><ul><li><a href="../commands/clean.html">clean</a></li><li><a href="../commands/loggers.html">loggers</a></li><li><a href="../commands/files.html">files</a></li><li><a href="../commands/commit.html">commit</a></li></ul>
+<h2>Manual and shell</h2><ul><li><a href="../commands/man.html">man</a></li><li><a href="../commands/completion.html">completion</a></li><li><a href="../commands/version.html">version</a></li></ul>
+<h2>Internal (called by the agents)</h2><ul><li><a href="../commands/hook.html">hook</a></li><li><a href="../commands/notify.html">notify</a></li></ul>
+<h2>Reference</h2><ul><li><a href="../configuration.html">Settings (backfill.toml)</a></li><li><a href="../environment.html">Environment and files</a></li></ul>
+</nav>
+<main id="content">
+<article>
+<h1>backfill install</h1>
+<p class="lead">Install the hooks for Claude Code and Codex on this machine (every project, automatically).</p>
+<h2 id="synopsis">Synopsis</h2>
+<pre><code>backfill install [--agent {auto|all|claude|codex}] [--no-instructions]
+    [--dry-run] [--python PYTHON] [--retain-days N]
+    [--codex-profile {minimal|standard|full}] [--codex-home-extra PATH ...]
+    [--no-sync]</code></pre>
+<h2 id="description">Description</h2>
+<p>Install the hooks that make logging happen, for Claude Code and Codex, on this machine. It is done once; every project is logged from then on.</p>
+<ul><li>Claude Code: eight hooks in <code class="nb">~/.claude/settings.json</code> (your own hooks stay) and an instruction block in <code class="nb">~/.claude/CLAUDE.md</code>.</li><li>Codex: the <code class="nb">notify</code> entry in <code class="nb">~/.codex/config.toml</code> (an existing notify command is kept and chained behind backfill, not replaced), lifecycle hooks in <code class="nb">hooks.json</code> and an instruction block in <code class="nb">AGENTS.md</code>. JetBrains Codex homes are found too.</li><li>Both: a copy of the program in <code class="nb">~/.backfill/runtime/</code>, so the hooks keep working when a package manager moves or upgrades its own copy.</li></ul>
+<p>Every file it changes is backed up first, into <code class="nb">~/.backfill/backups/</code>, and <a href="../commands/uninstall.html"><code class="nb">backfill uninstall</code></a> undoes the change. Older logger hooks (any generation of <code class="nb">claude-logger</code> or <code class="nb">codex_repo_logger</code>) are replaced. Both agents&#x27; settings are checked with a dry run before anything is written, so a broken file stops the install without a half result. Unless <code class="nb">--no-sync</code> is given, the earlier sessions of the project you run it in are saved too.</p>
+<p>Restart running agent sessions afterwards. Codex may ask you to review the new lifecycle hooks once: type <code class="nb">/hooks</code> in Codex.</p>
+<h2 id="options">Options</h2>
+<dl class="options">
+<dt id="opt-agent"><code>--agent</code> <var>{auto|all|claude|codex}</var></dt>
+<dd>auto: those found on this machine. Default: <code class="nb">auto</code>.</dd>
+<dt id="opt-no-instructions"><code>--no-instructions</code></dt>
+<dd>Do not add the instruction block to ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md.</dd>
+<dt id="opt-dry-run"><code>--dry-run</code></dt>
+<dd>Show what would change, write nothing.</dd>
+<dt id="opt-python"><code>--python</code> <var>PYTHON</var></dt>
+<dd>Interpreter for the hooks (default: the base interpreter).</dd>
+<dt id="opt-retain-days"><code>--retain-days</code> <var>N</var></dt>
+<dd>Also set Claude Code&#x27;s cleanupPeriodDays so it keeps its own transcripts that long.</dd>
+<dt id="opt-codex-profile"><code>--codex-profile</code> <var>{minimal|standard|full}</var></dt>
+<dd>Codex lifecycle coverage (default: standard).</dd>
+<dt id="opt-codex-home-extra"><code>--codex-home-extra</code> <var>PATH</var></dt>
+<dd>Another Codex home to hook (repeatable).</dd>
+<dt id="opt-no-sync"><code>--no-sync</code></dt>
+<dd>Do not import this project&#x27;s existing history.</dd>
+</dl>
+<h2 id="exit-status">Exit status</h2>
+<ul><li><code class="nb">0</code>: success.</li><li><code class="nb">1</code>: the command ran but found a problem: a failed check (<code class="nb">doctor</code>, <code class="nb">letters check</code>, <code class="nb">handoff --check</code>, <code class="nb">mine --check-secrets</code>, <code class="nb">audit --strict</code>), or something it was asked to do could not be done.</li><li><code class="nb">2</code>: the command line or an input was invalid (an unknown option value, a folder that is not a project, a file that cannot be read).</li></ul>
+<h2 id="files">Files</h2>
+<ul><li><code class="nb">~/.claude/settings.json</code>, <code class="nb">~/.claude/CLAUDE.md</code></li><li><code class="nb">~/.codex/config.toml</code>, <code class="nb">~/.codex/hooks.json</code>, <code class="nb">~/.codex/AGENTS.md</code></li><li><code class="nb">~/.backfill/runtime/</code>, <code class="nb">~/.backfill/run.py</code>, <code class="nb">~/.backfill/install.json</code>, <code class="nb">~/.backfill/backups/</code></li></ul>
+<h2 id="examples">Examples</h2>
+<pre><code>backfill install</code></pre>
+<p>Install for the agents found on this machine.</p>
+<pre><code>backfill install --dry-run</code></pre>
+<p>Show what would change and write nothing.</p>
+<pre><code>backfill install --agent codex --codex-profile full</code></pre>
+<p>Hook only Codex, with every lifecycle event.</p>
+<pre><code>backfill install --retain-days 365</code></pre>
+<p>Also make Claude Code keep its own transcripts for a year.</p>
+<h2 id="see-also">See also</h2>
+<p><a href="../index.html">All commands</a>, <a href="uninstall.html">backfill uninstall</a>, <a href="doctor.html">backfill doctor</a>, <a href="sync.html">backfill sync</a>, <a href="status.html">backfill status</a></p>
+</article>
+</main>
+</div>
+<footer>Copyright (c) 2026 Dausuva Labs. Released under the Apache-2.0 license. Generated by scripts/build_docs.py; do not edit.</footer>
+</body>
+</html>

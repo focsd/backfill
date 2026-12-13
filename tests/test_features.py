@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Presets, monthly layout, tool filters, history cap, scratchpads, clean, recap and the coverage list."""
 
 from __future__ import annotations
@@ -248,8 +251,9 @@ def test_recap_lists_recent_sessions(world):
     transcript = write_lines(world["tmp"] / "t.jsonl", CLAUDE_CONVO)
     fire(world, "SessionStart", transcript)
     fire(world, "Stop", transcript)
-    text = ops.recap(world["ctx"], [world["project"]], ops.parse_since("1d"))
+    text = ops.recap(world["ctx"], [world["project"]], datetime(2026, 10, 10, tzinfo=UTC))  # the conversation is time-stamped 2026-10-11
     assert "demo" in text and "claude" in text and "1 session(s)" in text
+    assert "Nothing logged" in ops.recap(world["ctx"], [world["project"]], ops.parse_since("1d"))  # saved just now, but the work was not done today
     assert "Nothing logged" in ops.recap(world["ctx"], [world["project"]], datetime.now(UTC) + timedelta(days=1))
 
 

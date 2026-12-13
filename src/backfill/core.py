@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Bringing a project's log folder up to date: transcript copy, readable history, journal, index, project registry."""
 
 from __future__ import annotations
@@ -24,13 +27,19 @@ class Adapter(Protocol):
 
     name: str
 
-    def summarize(self, entries: list[dict[str, Any]]) -> dict[str, Any]: ...
+    def summarize(self, entries: list[dict[str, Any]]) -> dict[str, Any]:
+        """Reduce the entries of a transcript to the facts kept in the session state: title, model, turn and tool-call counts, token usage."""
+        ...
 
-    def render(self, entries: list[dict[str, Any]], state: dict[str, Any], config: Mapping[str, Any]) -> str: ...
+    def render(self, entries: list[dict[str, Any]], state: dict[str, Any], config: Mapping[str, Any]) -> str:
+        """Render the entries of a transcript as the readable markdown history of the session."""
+        ...
 
     def sync_artifacts(
         self, layout: Layout, session_id: str, ctx: Context, transcript: Path | None, config: Mapping[str, Any], redactor: Redactor
-    ) -> dict[str, int]: ...
+    ) -> dict[str, int]:
+        """Copy what a session produced besides its transcript (plans, scratchpad files, generated images) into the log folder; returns counts per kind."""
+        ...
 
 
 def cap_value(value: Any, limit: int) -> Any:
@@ -47,6 +56,9 @@ def cap_value(value: Any, limit: int) -> Any:
 
 
 def journal_event(layout: Layout, payload: Mapping[str, Any], config: Mapping[str, Any], redactor: Redactor) -> None:
+    """Append one hook event to today's event journal, redacted and size-capped; the output of tools listed in ``exclude_tools`` is
+    replaced by a note.
+    """
     limit = int(config["capture"]["event_value_limit"])
     excluded = set(config["capture"].get("exclude_tools") or [])
     omit_output = bool(excluded) and str(payload.get("tool_name") or "") in excluded
@@ -189,6 +201,7 @@ def write_index(layout: Layout) -> None:
 
 
 def registry_path(ctx: Context) -> Path:
+    """The file listing every project backfill has logged (``projects.json`` in the data folder)."""
     return ctx.shared_root / "projects.json"
 
 
@@ -209,6 +222,7 @@ def registry_touch(ctx: Context, root: Path, agent: str, session_id: str | None 
 
 
 def registered_projects(ctx: Context) -> list[Path]:
+    """The project folders recorded in the registry, in registry order; empty when it is missing or damaged."""
     projects = read_json(registry_path(ctx)).get("projects", {})
     return [Path(name) for name in projects] if isinstance(projects, dict) else []
 
@@ -262,5 +276,6 @@ def metadata_snapshot(env: Mapping[str, str], root: Path) -> dict[str, Any]:
 
 
 def dumps(value: Any) -> str:
+    """Compact JSON text for a journal or log line: non-ASCII kept as is, unknown types turned into strings."""
     return json.dumps(value, ensure_ascii=False, default=str)
 

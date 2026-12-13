@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>backfill doctor - backfill manual</title>
+<meta name="description" content="Check that logging will really happen (exit status 1 when a check fails).">
+<meta name="generator" content="backfill 0.4.0 scripts/build_docs.py">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" type="text/markdown" href="doctor.md">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "backfill doctor", "description": "Check that logging will really happen (exit status 1 when a check fails).", "inLanguage": "en", "about": {"@type": "SoftwareApplication", "name": "backfill", "softwareVersion": "0.4.0", "license": "https://www.apache.org/licenses/LICENSE-2.0"}}</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site"><a class="brand" href="../index.html">backfill manual</a><span class="meta">version 0.4.0 &middot; <a href="../commands.json">commands.json</a> &middot; <a href="../llms.txt">llms.txt</a></span></header>
+<div class="layout">
+<nav class="side" aria-label="Manual">
+<ul><li><a href="../index.html">Overview</a></li></ul>
+<h2>Set up and check</h2><ul><li><a href="../commands/install.html">install</a></li><li><a href="../commands/uninstall.html">uninstall</a></li><li><a href="../commands/init.html">init</a></li><li><a href="../commands/on.html">on</a></li><li><a href="../commands/off.html">off</a></li><li><a href="../commands/config.html">config</a></li><li><a href="../commands/status.html">status</a></li><li><a href="../commands/doctor.html" aria-current="page">doctor</a></li><li><a href="../commands/repair.html">repair</a></li></ul>
+<h2>Save and read sessions</h2><ul><li><a href="../commands/sync.html">sync</a></li><li><a href="../commands/list.html">list</a></li><li><a href="../commands/summary.html">summary</a></li><li><a href="../commands/search.html">search</a></li><li><a href="../commands/show.html">show</a></li><li><a href="../commands/digest.html">digest</a></li><li><a href="../commands/recap.html">recap</a></li><li><a href="../commands/export.html">export</a></li><li><a href="../commands/retain.html">retain</a></li><li><a href="../commands/audit.html">audit</a></li></ul>
+<h2>Memory</h2><ul><li><a href="../commands/memory.html">memory</a></li></ul>
+<h2>Turn sessions into knowledge</h2><ul><li><a href="../commands/mine.html">mine</a></li><li><a href="../commands/letters.html">letters</a></li><li><a href="../commands/schedule.html">schedule</a></li><li><a href="../commands/handoff.html">handoff</a></li><li><a href="../commands/agent.html">agent</a></li></ul>
+<h2>Maintenance</h2><ul><li><a href="../commands/clean.html">clean</a></li><li><a href="../commands/loggers.html">loggers</a></li><li><a href="../commands/files.html">files</a></li><li><a href="../commands/commit.html">commit</a></li></ul>
+<h2>Manual and shell</h2><ul><li><a href="../commands/man.html">man</a></li><li><a href="../commands/completion.html">completion</a></li><li><a href="../commands/version.html">version</a></li></ul>
+<h2>Internal (called by the agents)</h2><ul><li><a href="../commands/hook.html">hook</a></li><li><a href="../commands/notify.html">notify</a></li></ul>
+<h2>Reference</h2><ul><li><a href="../configuration.html">Settings (backfill.toml)</a></li><li><a href="../environment.html">Environment and files</a></li></ul>
+</nav>
+<main id="content">
+<article>
+<h1>backfill doctor</h1>
+<p class="lead">Check that logging will really happen (exit status 1 when a check fails).</p>
+<h2 id="synopsis">Synopsis</h2>
+<pre><code>backfill doctor [--project PATH] [--json] [--fix] [--dry-run]</code></pre>
+<h2 id="description">Description</h2>
+<p>Check that logging will really happen and say how to fix what is not right: the hooks of both agents, the runtime copy, the interpreter they use, the project&#x27;s settings, the mining index, the hook error log, that the logs are ignored by git and protected from the agent, memory, and whether Claude Code keeps its own transcripts long enough. Each check is <code class="nb">[ok]</code>, <code class="nb">[warn]</code>, <code class="nb">[FAIL]</code> or <code class="nb">[info]</code>, with a fix hint.</p>
+<p><code class="nb">--fix</code> repairs what has a known, safe repair (reinstall the hooks and runtime, <code class="nb">sync</code>, rebuild a broken mining index) and checks again; with <code class="nb">--dry-run</code> it only lists the repairs. The exit status is 1 when a check fails.</p>
+<h2 id="options">Options</h2>
+<dl class="options">
+<dt id="opt-project"><code>--project</code> <var>PATH</var></dt>
+<dd>Project folder (default: the current directory&#x27;s project).</dd>
+<dt id="opt-json"><code>--json</code></dt>
+<dd>Machine-readable output.</dd>
+<dt id="opt-fix"><code>--fix</code></dt>
+<dd>Repair what has a known, safe repair (reinstall hooks, sync, rebuild a broken index), then check again.</dd>
+<dt id="opt-dry-run"><code>--dry-run</code></dt>
+<dd>With --fix: only list the repairs.</dd>
+</dl>
+<h2 id="exit-status">Exit status</h2>
+<ul><li><code class="nb">0</code>: success.</li><li><code class="nb">1</code>: the command ran but found a problem: a failed check (<code class="nb">doctor</code>, <code class="nb">letters check</code>, <code class="nb">handoff --check</code>, <code class="nb">mine --check-secrets</code>, <code class="nb">audit --strict</code>), or something it was asked to do could not be done.</li><li><code class="nb">2</code>: the command line or an input was invalid (an unknown option value, a folder that is not a project, a file that cannot be read).</li></ul>
+<h2 id="examples">Examples</h2>
+<pre><code>backfill doctor</code></pre>
+<p>Check this machine and project.</p>
+<pre><code>backfill doctor --fix --dry-run</code></pre>
+<p>List the repairs without running them.</p>
+<pre><code>backfill doctor --fix</code></pre>
+<p>Run the safe repairs, then check again.</p>
+<h2 id="see-also">See also</h2>
+<p><a href="../index.html">All commands</a>, <a href="repair.html">backfill repair</a>, <a href="status.html">backfill status</a>, <a href="install.html">backfill install</a></p>
+</article>
+</main>
+</div>
+<footer>Copyright (c) 2026 Dausuva Labs. Released under the Apache-2.0 license. Generated by scripts/build_docs.py; do not edit.</footer>
+</body>
+</html>

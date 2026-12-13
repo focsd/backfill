@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>backfill init - backfill manual</title>
+<meta name="description" content="Create .agents/backfill.toml for this project.">
+<meta name="generator" content="backfill 0.4.0 scripts/build_docs.py">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" type="text/markdown" href="init.md">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "backfill init", "description": "Create .agents/backfill.toml for this project.", "inLanguage": "en", "about": {"@type": "SoftwareApplication", "name": "backfill", "softwareVersion": "0.4.0", "license": "https://www.apache.org/licenses/LICENSE-2.0"}}</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site"><a class="brand" href="../index.html">backfill manual</a><span class="meta">version 0.4.0 &middot; <a href="../commands.json">commands.json</a> &middot; <a href="../llms.txt">llms.txt</a></span></header>
+<div class="layout">
+<nav class="side" aria-label="Manual">
+<ul><li><a href="../index.html">Overview</a></li></ul>
+<h2>Set up and check</h2><ul><li><a href="../commands/install.html">install</a></li><li><a href="../commands/uninstall.html">uninstall</a></li><li><a href="../commands/init.html" aria-current="page">init</a></li><li><a href="../commands/on.html">on</a></li><li><a href="../commands/off.html">off</a></li><li><a href="../commands/config.html">config</a></li><li><a href="../commands/status.html">status</a></li><li><a href="../commands/doctor.html">doctor</a></li><li><a href="../commands/repair.html">repair</a></li></ul>
+<h2>Save and read sessions</h2><ul><li><a href="../commands/sync.html">sync</a></li><li><a href="../commands/list.html">list</a></li><li><a href="../commands/summary.html">summary</a></li><li><a href="../commands/search.html">search</a></li><li><a href="../commands/show.html">show</a></li><li><a href="../commands/digest.html">digest</a></li><li><a href="../commands/recap.html">recap</a></li><li><a href="../commands/export.html">export</a></li><li><a href="../commands/retain.html">retain</a></li><li><a href="../commands/audit.html">audit</a></li></ul>
+<h2>Memory</h2><ul><li><a href="../commands/memory.html">memory</a></li></ul>
+<h2>Turn sessions into knowledge</h2><ul><li><a href="../commands/mine.html">mine</a></li><li><a href="../commands/letters.html">letters</a></li><li><a href="../commands/schedule.html">schedule</a></li><li><a href="../commands/handoff.html">handoff</a></li><li><a href="../commands/agent.html">agent</a></li></ul>
+<h2>Maintenance</h2><ul><li><a href="../commands/clean.html">clean</a></li><li><a href="../commands/loggers.html">loggers</a></li><li><a href="../commands/files.html">files</a></li><li><a href="../commands/commit.html">commit</a></li></ul>
+<h2>Manual and shell</h2><ul><li><a href="../commands/man.html">man</a></li><li><a href="../commands/completion.html">completion</a></li><li><a href="../commands/version.html">version</a></li></ul>
+<h2>Internal (called by the agents)</h2><ul><li><a href="../commands/hook.html">hook</a></li><li><a href="../commands/notify.html">notify</a></li></ul>
+<h2>Reference</h2><ul><li><a href="../configuration.html">Settings (backfill.toml)</a></li><li><a href="../environment.html">Environment and files</a></li></ul>
+</nav>
+<main id="content">
+<article>
+<h1>backfill init</h1>
+<p class="lead">Create .agents/backfill.toml for this project.</p>
+<h2 id="synopsis">Synopsis</h2>
+<pre><code>backfill init [--project PATH] [--force]
+    [--preset {minimal|standard|everything}] [--knowledge]
+    [--layout {flat|monthly}]</code></pre>
+<h2 id="description">Description</h2>
+<p>Create the project&#x27;s own settings file, <code class="nb">.agents/backfill.toml</code>, from a commented template. It is committed with the repository and read by every session started inside it. Without it the defaults apply, so the file is only needed to change something.</p>
+<p><code class="nb">--preset</code> chooses how much to capture (<code class="nb">minimal</code>, <code class="nb">standard</code>, <code class="nb">everything</code>), <code class="nb">--layout monthly</code> sorts journals, histories and transcripts into <code class="nb">YYYY-MM/</code> folders, and <code class="nb">--knowledge</code> also creates the folders knowledge mining uses: <code class="nb">.claude-letters/</code>, <code class="nb">.codex-letters/</code> and the digest inbox. Existing files are never overwritten unless <code class="nb">--force</code> is given (and <code class="nb">--knowledge</code> never touches an existing file).</p>
+<h2 id="options">Options</h2>
+<dl class="options">
+<dt id="opt-project"><code>--project</code> <var>PATH</var></dt>
+<dd>Project folder (default: the current directory&#x27;s project).</dd>
+<dt id="opt-force"><code>--force</code></dt>
+<dd>Overwrite an existing config.</dd>
+<dt id="opt-preset"><code>--preset</code> <var>{minimal|standard|everything}</var></dt>
+<dd>How much to capture (default: standard).</dd>
+<dt id="opt-knowledge"><code>--knowledge</code></dt>
+<dd>Also create the folders knowledge mining uses (letters, digest inbox); existing files are never touched.</dd>
+<dt id="opt-layout"><code>--layout</code> <var>{flat|monthly}</var></dt>
+<dd>monthly: journals, histories and transcripts in YYYY-MM folders.</dd>
+</dl>
+<h2 id="exit-status">Exit status</h2>
+<ul><li><code class="nb">0</code>: success.</li><li><code class="nb">1</code>: the command ran but found a problem: a failed check (<code class="nb">doctor</code>, <code class="nb">letters check</code>, <code class="nb">handoff --check</code>, <code class="nb">mine --check-secrets</code>, <code class="nb">audit --strict</code>), or something it was asked to do could not be done.</li><li><code class="nb">2</code>: the command line or an input was invalid (an unknown option value, a folder that is not a project, a file that cannot be read).</li></ul>
+<h2 id="files">Files</h2>
+<ul><li><code class="nb">.agents/backfill.toml</code></li><li><code class="nb">.claude-letters/</code>, <code class="nb">.codex-letters/</code>, <code class="nb">docs/knowledge/inbox/</code> (with <code class="nb">--knowledge</code>)</li></ul>
+<h2 id="examples">Examples</h2>
+<pre><code>backfill init</code></pre>
+<p>Write <code class="nb">.agents/backfill.toml</code> with the standard preset.</p>
+<pre><code>backfill init --preset minimal --layout monthly</code></pre>
+<p>A small capture, filed by month.</p>
+<pre><code>backfill init --knowledge</code></pre>
+<p>Also create the letter folders and the digest inbox.</p>
+<h2 id="see-also">See also</h2>
+<p><a href="../index.html">All commands</a>, <a href="config.html">backfill config</a>, <a href="on.html">backfill on</a>, <a href="off.html">backfill off</a>, <a href="../configuration.html">backfill.toml</a></p>
+</article>
+</main>
+</div>
+<footer>Copyright (c) 2026 Dausuva Labs. Released under the Apache-2.0 license. Generated by scripts/build_docs.py; do not edit.</footer>
+</body>
+</html>

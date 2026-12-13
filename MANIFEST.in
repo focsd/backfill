@@ -1,0 +1,10 @@
+# What the source distribution carries besides the package: the license and the documents, the generated manual (man pages,
+# markdown and HTML pages, shell completions), the vendor references, and the tests.
+include LICENSE NOTICE README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
+graft man
+graft manual
+graft completions
+graft references
+graft tests
+graft scripts
+global-exclude __pycache__ *.py[cod] .DS_Store

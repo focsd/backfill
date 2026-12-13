@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
+"""Core behaviour: redaction, configuration precedence, the summary, search, export and audit operations, the legacy log importer and the per-session lock."""
+
 from __future__ import annotations
 
 import json
@@ -55,7 +60,7 @@ def test_config_precedence_and_validation(world):
     (project / ".backfill.toml").write_text('[redact]\nenabled = true\n[capture]\ntranscripts = "bogus"\n[logs]\ncodex_dir = "/abs"\nclaude_dir = "my-logs"\n')
     loaded = cfg.load_config(ctx, project)
     assert loaded["redact"]["enabled"] is True and loaded["capture"]["transcripts"] == "raw"
-    assert loaded["logs"] == {"claude_dir": "my-logs", "codex_dir": ".codex-logs", "layout": "flat"}
+    assert loaded["logs"] == {"claude_dir": "my-logs", "codex_dir": ".codex-logs", "layout": "flat", "protect": True}
     assert any("codex_dir" in p for p in cfg.config_problems(project / ".backfill.toml"))
     (project / ".agents").mkdir()
     (project / ".agents" / "backfill.toml").write_text("enabled = false\n")  # .agents/ wins over .backfill.toml

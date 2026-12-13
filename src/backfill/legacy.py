@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Importing the log folders of the earlier loggers: ``_codex_logs`` (3 generations), ``_claude_logs``, ``.claude/logs/transcripts``.
 
 Non-destructive: the old folders are only read, never changed or deleted. Dated journals are copied (secrets redacted on the way)
@@ -29,6 +32,7 @@ MODULES = {"claude": claude, "codex": codex}
 
 
 def legacy_dirs(root: Path, agent: str) -> list[Path]:
+    """The older logger folders of an agent that exist in the project."""
     return [root / name for name in LEGACY_DIRS[agent] if (root / name).is_dir()]
 
 
@@ -59,6 +63,10 @@ def _history_from_turns(layout: Layout, session_id: str, turns: list[dict[str, A
 
 
 def migrate_agent(root: Path, ctx: Context, agent: str) -> dict[str, Any]:
+    """Import one agent's older logger logs into backfill's log folder, redacted: the daily journals are copied, and each session is
+    rebuilt from its saved transcript or, failing that, from the turn records. Returns the source folders, the number of journals
+    copied and the sessions rebuilt.
+    """
     sources = legacy_dirs(root, agent)
     report: dict[str, Any] = {"agent": agent, "root": str(root), "sources": [str(s) for s in sources], "journals_copied": 0, "sessions": []}
     if not sources:
@@ -135,6 +143,7 @@ def migrate_agent(root: Path, ctx: Context, agent: str) -> dict[str, Any]:
 
 
 def migrate(root: Path, ctx: Context, agent: str | None = None) -> list[dict[str, Any]]:
+    """Import the older logs of ``agent``, or of both agents, in a project; agents without an older folder are left out of the result."""
     out = []
     for name in ("claude", "codex"):
         if agent and agent != name:

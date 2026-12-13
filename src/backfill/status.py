@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Looking at the installation and at each project's log folders: ``status`` and ``doctor``."""
 
 from __future__ import annotations
@@ -7,19 +10,20 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from backfill import __version__
+from backfill import __version__, digest, nudge, runtime
 from backfill.agents import claude, codex
 from backfill.config import AGENTS, config_problems, load_config
 from backfill.core import registered_projects
 from backfill.layout import Layout
 from backfill.legacy import legacy_dirs
 from backfill.roots import skip_reason
-from backfill.util import Context, folder_size, read_json
+from backfill.util import Context, folder_size, read_json, same_path
 
 RUNTIME_VERSION_FILE = "__init__.py"
 
 
 def runtime_version(ctx: Context) -> str | None:
+    """The version of the package copy the hooks run, read from the runtime folder; ``None`` when it is not installed."""
     init = ctx.runtime_dir / "backfill" / RUNTIME_VERSION_FILE
     if init.is_file():
         for line in init.read_text(encoding="utf-8").splitlines():
@@ -29,6 +33,10 @@ def runtime_version(ctx: Context) -> str | None:
 
 
 def installation(ctx: Context) -> dict[str, Any]:
+    """The installation as a dict: this version, the data folder, the hook runtime and its version, whether the launcher exists, the
+    Python the hooks use, the state of the Claude and Codex hooks, the agent commands found on PATH and the hook error log when it
+    holds anything.
+    """
     manifest = read_json(ctx.shared_root / "install.json")
     errors = ctx.errors_log
     python = manifest.get("python")
@@ -47,6 +55,10 @@ def installation(ctx: Context) -> dict[str, Any]:
 
 
 def project_report(root: Path, ctx: Context) -> dict[str, Any]:
+    """What is logged for one project: the config file in effect and its problems, the digest schedule and, per agent, the log folder,
+    why it is skipped (if so), how many earlier sessions are waiting to be imported, older logger folders, and session, turn and
+    size counts.
+    """
     config = load_config(ctx, root)
     report: dict[str, Any] = {
         "root": str(root),
@@ -54,6 +66,7 @@ def project_report(root: Path, ctx: Context) -> dict[str, Any]:
         "config_problems": config_problems(Path(config["_project_config"])) if config["_project_config"] else [],
         "agents": {},
     }
+    report["digest_schedule"] = digest.status(ctx, root)
     for agent in AGENTS:
         reason = skip_reason(root, ctx, agent)
         layout = Layout(root, agent, config)
@@ -87,11 +100,15 @@ def project_report(root: Path, ctx: Context) -> dict[str, Any]:
 
 
 def status(ctx: Context, root: Path | None = None, *, all_projects: bool = False) -> dict[str, Any]:
+    """The report behind ``backfill status``: the installation, plus this project and, with ``all_projects``, every registered project."""
     report: dict[str, Any] = {"installation": installation(ctx)}
     if root is not None:
         report["project"] = project_report(root, ctx)
     if all_projects:
         report["projects"] = [project_report(p, ctx) for p in registered_projects(ctx) if p.is_dir()]
+    nudges = nudge.pending(ctx, None if all_projects and root is None else root)
+    if nudges:
+        report["nudges"] = nudges
     return report
 
 
@@ -108,6 +125,14 @@ def doctor(ctx: Context, root: Path | None = None) -> dict[str, Any]:
         "runtime is current", info["runtime_version"] == __version__,
         f"installed {info['runtime_version']}, this is {__version__}", warn=True, fix="run `backfill install` to update the hooks' copy",
     )
+    if info["launcher_present"]:
+        target = ctx.runtime_dir / "backfill"
+        differing = runtime.package_differences(runtime.package_source(), target) if target.is_dir() and not same_path(runtime.package_source(), target) else []
+        check(
+            "runtime copy matches this backfill", not differing,
+            "identical" if not differing else f"{len(differing)} file(s) differ from the copy the hooks run: {', '.join(differing[:6])}{', ...' if len(differing) > 6 else ''}",
+            warn=True, fix="run `backfill install` (the hooks run their own copy; new commands and fixes only reach them after that)",
+        )
     check("hook interpreter exists", info["python_exists"], str(info["python"]), fix="run `backfill install` (the Python it used was moved or removed)")
     if info["launcher_present"] and info["python_exists"]:
         try:
@@ -115,6 +140,11 @@ def doctor(ctx: Context, root: Path | None = None) -> dict[str, Any]:
             check("hook launcher runs", result.returncode == 0, result.stdout.strip() or result.stderr.strip()[:200], fix="see hook-errors.log; try `backfill install`")
         except (OSError, subprocess.SubprocessError) as exc:
             check("hook launcher runs", False, str(exc), fix="run `backfill install`")
+    from backfill import repair
+
+    problem = repair.index_problem(ctx)
+    if problem or (ctx.shared_root / "mine-index.sqlite").exists():
+        check("mine index readable", problem is None, problem or "ok", warn=True, fix="`backfill doctor --fix` deletes it; it is rebuilt on the next `mine --rank`")
     check("no hook errors recorded", info["errors_log"] is None, info["errors_log"] or "clean", warn=True, fix="read the log, then delete it once handled")
 
     claude_info = info["claude"]
@@ -153,6 +183,14 @@ def doctor(ctx: Context, root: Path | None = None) -> dict[str, Any]:
             elif item.get("sessions_behind_agent_copy"):
                 check(f"project: {agent} copies current", False, f"{len(item['sessions_behind_agent_copy'])} session(s) behind", warn=True, fix="run `backfill sync`")
     if root is not None:
+        from backfill import guard
+
+        for item in guard.diagnose(root, ctx, load_config(ctx, root)):
+            check(item["name"], item["ok"], item["detail"], warn=True, fix=item["fix"])
+        from backfill import loggers
+
+        older = [f for f in loggers.scan(root, ctx) if f["kind"] != "legacy-folder-active"]
+        check("project: no older logger in the way", not older, "; ".join(f"{f['kind']} {f['path']}" for f in older), warn=True, fix="run `backfill loggers` (then `--fix`)")
         checks += [{"name": f"covers: {name}", "status": "info", "detail": detail, "fix": hint} for name, detail, hint in coverage(ctx, root)]
     return {"ok": all(c["status"] != "fail" for c in checks), "checks": checks}
 
@@ -181,6 +219,9 @@ MARK = {"ok": "ok  ", "warn": "warn", "fail": "FAIL", "skip": "skip", "info": "i
 
 
 def render_doctor(report: dict[str, Any]) -> str:
+    """Format a doctor report as text: one ``[ok]``, ``[warn]``, ``[FAIL]`` or ``[info]`` line per check, each with its fix hint, and a
+    summary line.
+    """
     lines = []
     for item in report["checks"]:
         lines.append(f"[{MARK[item['status']]}] {item['name']}: {item['detail']}")
@@ -195,6 +236,7 @@ def render_doctor(report: dict[str, Any]) -> str:
 
 
 def render_status(report: dict[str, Any]) -> str:
+    """Format a status report as text for the terminal."""
     from backfill.util import human_bytes
 
     inst = report["installation"]
@@ -215,6 +257,9 @@ def render_status(report: dict[str, Any]) -> str:
         lines += ["", f"Project {project['root']}", f"  config: {project['config'] or 'none (defaults; run `backfill init`)'}"]
         for problem in project["config_problems"]:
             lines.append(f"  config problem: {problem}")
+        plan = project.get("digest_schedule")
+        if plan:
+            lines.append(f"  knowledge digest: every {plan['every']}, last run {plan.get('last_run', 'never')}: {plan.get('result', '-')}")
         for agent, item in project["agents"].items():
             if item["skipped"]:
                 lines.append(f"  {agent}: not logged ({item['skipped']})")
@@ -231,6 +276,9 @@ def render_status(report: dict[str, Any]) -> str:
                 f"  {agent}: {item['sessions']} sessions, {item['turns']} turns, {human_bytes(item['size_bytes'])}, "
                 f"last {str(item['last_activity'] or '-')[:16].replace('T', ' ')}{behind}{waiting}"
             )
+    shown = report.get("nudges") or []
+    if shown:
+        lines += ["", "Capture reminders"] + [f"  {Path(n['root']).name}: {n['message']} [{n['agent']} {n['session'][:8]}]" for n in shown]
     if inst["errors_log"]:
         lines += ["", f"Hook errors were recorded: {inst['errors_log']}"]
     return "\n".join(lines)

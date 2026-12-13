@@ -1,0 +1,3793 @@
+{
+  "name": "backfill",
+  "version": "0.4.0",
+  "summary": "Keeps every Claude Code and Codex session of a project in the project itself.",
+  "license": "Apache-2.0",
+  "global_options": [
+    {
+      "name": "--claude-home",
+      "flags": [
+        "--claude-home"
+      ],
+      "positional": false,
+      "value": "PATH",
+      "choices": [],
+      "default": null,
+      "repeatable": false,
+      "required": false,
+      "path": true,
+      "help": "Claude config directory (default ~/.claude)."
+    },
+    {
+      "name": "--codex-home",
+      "flags": [
+        "--codex-home"
+      ],
+      "positional": false,
+      "value": "PATH",
+      "choices": [],
+      "default": null,
+      "repeatable": false,
+      "required": false,
+      "path": true,
+      "help": "Codex home (default ~/.codex)."
+    },
+    {
+      "name": "--shared-root",
+      "flags": [
+        "--shared-root"
+      ],
+      "positional": false,
+      "value": "PATH",
+      "choices": [],
+      "default": null,
+      "repeatable": false,
+      "required": false,
+      "path": true,
+      "help": "Backfill data directory (default ~/.backfill)."
+    }
+  ],
+  "exit_status": {
+    "0": "success",
+    "1": "the command ran but found a problem",
+    "2": "invalid command line or input"
+  },
+  "commands": [
+    {
+      "name": "install",
+      "summary": "Install the hooks for Claude Code and Codex on this machine (every project, automatically).",
+      "group": "setup",
+      "internal": false,
+      "synopsis": "backfill install [--agent {auto|all|claude|codex}] [--no-instructions] [--dry-run] [--python PYTHON] [--retain-days N] [--codex-profile {minimal|standard|full}] [--codex-home-extra PATH ...] [--no-sync]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Install the hooks that make logging happen, for Claude Code and Codex, on this machine. It is done once; every project is logged from then on."
+        },
+        {
+          "type": "ul",
+          "content": [
+            "Claude Code: eight hooks in `~/.claude/settings.json` (your own hooks stay) and an instruction block in `~/.claude/CLAUDE.md`.",
+            "Codex: the `notify` entry in `~/.codex/config.toml` (an existing notify command is kept and chained behind backfill, not replaced), lifecycle hooks in `hooks.json` and an instruction block in `AGENTS.md`. JetBrains Codex homes are found too.",
+            "Both: a copy of the program in `~/.backfill/runtime/`, so the hooks keep working when a package manager moves or upgrades its own copy."
+          ]
+        },
+        {
+          "type": "p",
+          "content": "Every file it changes is backed up first, into `~/.backfill/backups/`, and `backfill uninstall` undoes the change. Older logger hooks (any generation of `claude-logger` or `codex_repo_logger`) are replaced. Both agents' settings are checked with a dry run before anything is written, so a broken file stops the install without a half result. Unless `--no-sync` is given, the earlier sessions of the project you run it in are saved too."
+        },
+        {
+          "type": "p",
+          "content": "Restart running agent sessions afterwards. Codex may ask you to review the new lifecycle hooks once: type `/hooks` in Codex."
+        }
+      ],
+      "options": [
+        {
+          "name": "--agent",
+          "flags": [
+            "--agent"
+          ],
+          "positional": false,
+          "value": "{auto|all|claude|codex}",
+          "choices": [
+            "auto",
+            "all",
+            "claude",
+            "codex"
+          ],
+          "default": "auto",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "auto: those found on this machine."
+        },
+        {
+          "name": "--no-instructions",
+          "flags": [
+            "--no-instructions"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Do not add the instruction block to ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md."
+        },
+        {
+          "name": "--dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Show what would change, write nothing."
+        },
+        {
+          "name": "--python",
+          "flags": [
+            "--python"
+          ],
+          "positional": false,
+          "value": "PYTHON",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Interpreter for the hooks (default: the base interpreter)."
+        },
+        {
+          "name": "--retain-days",
+          "flags": [
+            "--retain-days"
+          ],
+          "positional": false,
+          "value": "N",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Also set Claude Code's cleanupPeriodDays so it keeps its own transcripts that long."
+        },
+        {
+          "name": "--codex-profile",
+          "flags": [
+            "--codex-profile"
+          ],
+          "positional": false,
+          "value": "{minimal|standard|full}",
+          "choices": [
+            "minimal",
+            "standard",
+            "full"
+          ],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Codex lifecycle coverage (default: standard)."
+        },
+        {
+          "name": "--codex-home-extra",
+          "flags": [
+            "--codex-home-extra"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": true,
+          "required": false,
+          "path": true,
+          "help": "Another Codex home to hook (repeatable)."
+        },
+        {
+          "name": "--no-sync",
+          "flags": [
+            "--no-sync"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Do not import this project's existing history."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill install",
+          "meaning": "Install for the agents found on this machine."
+        },
+        {
+          "command": "backfill install --dry-run",
+          "meaning": "Show what would change and write nothing."
+        },
+        {
+          "command": "backfill install --agent codex --codex-profile full",
+          "meaning": "Hook only Codex, with every lifecycle event."
+        },
+        {
+          "command": "backfill install --retain-days 365",
+          "meaning": "Also make Claude Code keep its own transcripts for a year."
+        }
+      ],
+      "files": [
+        "`~/.claude/settings.json`, `~/.claude/CLAUDE.md`",
+        "`~/.codex/config.toml`, `~/.codex/hooks.json`, `~/.codex/AGENTS.md`",
+        "`~/.backfill/runtime/`, `~/.backfill/run.py`, `~/.backfill/install.json`, `~/.backfill/backups/`"
+      ],
+      "see_also": [
+        "uninstall",
+        "doctor",
+        "sync",
+        "status"
+      ]
+    },
+    {
+      "name": "uninstall",
+      "summary": "Remove the hooks (logs are never touched).",
+      "group": "setup",
+      "internal": false,
+      "synopsis": "backfill uninstall [--purge]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Remove backfill's hooks and instruction blocks from Claude Code and Codex, restore a retention setting that `install --retain-days` changed, and put an existing chained Codex notify command back. Each file is backed up before it is edited."
+        },
+        {
+          "type": "p",
+          "content": "Logs are never touched. `--purge` additionally deletes the backfill data folder (`~/.backfill`): the runtime copy, backups, the mining index and the global memory."
+        }
+      ],
+      "options": [
+        {
+          "name": "--purge",
+          "flags": [
+            "--purge"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Also delete the backfill data directory."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill uninstall",
+          "meaning": "Remove the hooks and keep all data."
+        },
+        {
+          "command": "backfill uninstall --purge",
+          "meaning": "Remove the hooks and delete `~/.backfill`."
+        }
+      ],
+      "files": [
+        "`~/.backfill/` (only with `--purge`)"
+      ],
+      "see_also": [
+        "install",
+        "doctor"
+      ]
+    },
+    {
+      "name": "init",
+      "summary": "Create .agents/backfill.toml for this project.",
+      "group": "setup",
+      "internal": false,
+      "synopsis": "backfill init [--project PATH] [--force] [--preset {minimal|standard|everything}] [--knowledge] [--layout {flat|monthly}]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Create the project's own settings file, `.agents/backfill.toml`, from a commented template. It is committed with the repository and read by every session started inside it. Without it the defaults apply, so the file is only needed to change something."
+        },
+        {
+          "type": "p",
+          "content": "`--preset` chooses how much to capture (`minimal`, `standard`, `everything`), `--layout monthly` sorts journals, histories and transcripts into `YYYY-MM/` folders, and `--knowledge` also creates the folders knowledge mining uses: `.claude-letters/`, `.codex-letters/` and the digest inbox. Existing files are never overwritten unless `--force` is given (and `--knowledge` never touches an existing file)."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--force",
+          "flags": [
+            "--force"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Overwrite an existing config."
+        },
+        {
+          "name": "--preset",
+          "flags": [
+            "--preset"
+          ],
+          "positional": false,
+          "value": "{minimal|standard|everything}",
+          "choices": [
+            "minimal",
+            "standard",
+            "everything"
+          ],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "How much to capture (default: standard)."
+        },
+        {
+          "name": "--knowledge",
+          "flags": [
+            "--knowledge"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Also create the folders knowledge mining uses (letters, digest inbox); existing files are never touched."
+        },
+        {
+          "name": "--layout",
+          "flags": [
+            "--layout"
+          ],
+          "positional": false,
+          "value": "{flat|monthly}",
+          "choices": [
+            "flat",
+            "monthly"
+          ],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "monthly: journals, histories and transcripts in YYYY-MM folders."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill init",
+          "meaning": "Write `.agents/backfill.toml` with the standard preset."
+        },
+        {
+          "command": "backfill init --preset minimal --layout monthly",
+          "meaning": "A small capture, filed by month."
+        },
+        {
+          "command": "backfill init --knowledge",
+          "meaning": "Also create the letter folders and the digest inbox."
+        }
+      ],
+      "files": [
+        "`.agents/backfill.toml`",
+        "`.claude-letters/`, `.codex-letters/`, `docs/knowledge/inbox/` (with `--knowledge`)"
+      ],
+      "see_also": [
+        "config",
+        "on",
+        "off",
+        "backfill.toml"
+      ]
+    },
+    {
+      "name": "on",
+      "summary": "Turn logging on for this project.",
+      "group": "setup",
+      "internal": false,
+      "synopsis": "backfill on [--project PATH]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Turn logging on for this project by setting `enabled = true` in its settings file, which is created from the template when it does not exist."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill on",
+          "meaning": "Log this project again."
+        }
+      ],
+      "files": [
+        "`.agents/backfill.toml`"
+      ],
+      "see_also": [
+        "off",
+        "config",
+        "init"
+      ]
+    },
+    {
+      "name": "off",
+      "summary": "Turn logging off for this project.",
+      "group": "setup",
+      "internal": false,
+      "synopsis": "backfill off [--project PATH]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Turn logging off for this project by setting `enabled = false` in its settings file. Nothing already saved is removed. For a single run, set `BACKFILL_DISABLE=1` in the environment instead."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill off",
+          "meaning": "Stop logging this project."
+        }
+      ],
+      "files": [
+        "`.agents/backfill.toml`"
+      ],
+      "see_also": [
+        "on",
+        "config",
+        "backfill.toml"
+      ]
+    },
+    {
+      "name": "config",
+      "summary": "Show the settings in effect for this project.",
+      "group": "setup",
+      "internal": false,
+      "synopsis": "backfill config [--project PATH]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Print the settings in effect for this project as JSON: the built-in defaults, then the machine config (`~/.backfill/config.toml`), then the project's `.agents/backfill.toml`, each overriding the one before. A project file can only change how that project is logged."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill config",
+          "meaning": "Show the effective settings."
+        }
+      ],
+      "files": [
+        "`.agents/backfill.toml`",
+        "`~/.backfill/config.toml`"
+      ],
+      "see_also": [
+        "init",
+        "backfill.toml"
+      ]
+    },
+    {
+      "name": "status",
+      "summary": "Installation state and what is logged for the project.",
+      "group": "setup",
+      "internal": false,
+      "synopsis": "backfill status [--project PATH] [--json] [--map] [--all]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Show the installation and what is logged for this project: the version, whether the hooks run the same code, the log folders with sessions, turns and size, and earlier history that is waiting to be imported."
+        },
+        {
+          "type": "p",
+          "content": "`--map` shows how everything is connected instead: the hooks and the runtime copy they run, the data folder, project memory and where each agent reads it from, the letter folders, the digest inbox and schedule, older loggers that are in the way, and the storage the project's artifacts use in the agents' homes and in the repository. With `--all` it shows every registered project: the machine once, the map most projects share once, and for each project only what differs."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--map",
+          "flags": [
+            "--map"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Show how everything is connected: hooks, runtime, memory, letters, digests, loggers."
+        },
+        {
+          "name": "--all",
+          "flags": [
+            "--all"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Every project logged on this machine."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill status",
+          "meaning": "Installation and this project's logs."
+        },
+        {
+          "command": "backfill status --map",
+          "meaning": "How hooks, memory, letters and loggers are connected here."
+        },
+        {
+          "command": "backfill status --all --json",
+          "meaning": "Every logged project, for a script."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "doctor",
+        "list",
+        "summary",
+        "loggers"
+      ]
+    },
+    {
+      "name": "doctor",
+      "summary": "Check that logging will really happen (exit status 1 when a check fails).",
+      "group": "setup",
+      "internal": false,
+      "synopsis": "backfill doctor [--project PATH] [--json] [--fix] [--dry-run]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Check that logging will really happen and say how to fix what is not right: the hooks of both agents, the runtime copy, the interpreter they use, the project's settings, the mining index, the hook error log, that the logs are ignored by git and protected from the agent, memory, and whether Claude Code keeps its own transcripts long enough. Each check is `[ok]`, `[warn]`, `[FAIL]` or `[info]`, with a fix hint."
+        },
+        {
+          "type": "p",
+          "content": "`--fix` repairs what has a known, safe repair (reinstall the hooks and runtime, `sync`, rebuild a broken mining index) and checks again; with `--dry-run` it only lists the repairs. The exit status is 1 when a check fails."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--fix",
+          "flags": [
+            "--fix"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Repair what has a known, safe repair (reinstall hooks, sync, rebuild a broken index), then check again."
+        },
+        {
+          "name": "--dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "With --fix: only list the repairs."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill doctor",
+          "meaning": "Check this machine and project."
+        },
+        {
+          "command": "backfill doctor --fix --dry-run",
+          "meaning": "List the repairs without running them."
+        },
+        {
+          "command": "backfill doctor --fix",
+          "meaning": "Run the safe repairs, then check again."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "repair",
+        "status",
+        "install"
+      ]
+    },
+    {
+      "name": "repair",
+      "summary": "Diagnosis bundle and a ready prompt for an agent session; --ask lets the local Ollama model explain it.",
+      "group": "setup",
+      "internal": false,
+      "synopsis": "backfill repair [--project PATH] [--json] [--ask] [--apply] [--show]",
+      "description": [
+        {
+          "type": "p",
+          "content": "When something is wrong that `doctor --fix` cannot repair: print a redacted diagnosis bundle inside a ready prompt, to paste into a Claude Code or Codex session. The prompt fixes the scope: logs read-only, no push, only backfill commands from an allowlist."
+        },
+        {
+          "type": "p",
+          "content": "`--show` prints only the bundle (what would be sent). `--ask` sends the prompt to the local housekeeper model, an Ollama server configured in `[housekeeper]` of `~/.backfill/config.toml`, and prints its answer; it never leaves your machine. `--apply` then offers the safe commands it suggests, asking before each one."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--ask",
+          "flags": [
+            "--ask"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Send the prompt to the local housekeeper model ([housekeeper] in ~/.backfill/config.toml) and show its answer."
+        },
+        {
+          "name": "--apply",
+          "flags": [
+            "--apply"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "With --ask: run the safe commands it suggests, asking before each one."
+        },
+        {
+          "name": "--show",
+          "flags": [
+            "--show"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Print the diagnosis bundle only (what would be sent), not the prompt."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill repair",
+          "meaning": "Print the diagnosis prompt."
+        },
+        {
+          "command": "backfill repair --show",
+          "meaning": "Print only the diagnosis bundle."
+        },
+        {
+          "command": "backfill repair --ask --apply",
+          "meaning": "Ask the local model and run its safe suggestions after confirming each."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "doctor",
+        "agent",
+        "backfill.toml"
+      ]
+    },
+    {
+      "name": "sync",
+      "summary": "Save the history agents already have for this project (safe to repeat).",
+      "group": "sessions",
+      "internal": false,
+      "synopsis": "backfill sync [--project PATH] [--json] [--all] [--agent {claude|codex}]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Save the history the agents already have for this project: Claude Code transcripts under `~/.claude/projects` and Codex rollouts under `~/.codex/sessions`, plus the logs of older loggers (`_codex_logs`, `_claude_logs`, `.claude/logs`), which are read and never changed. It is safe to repeat."
+        },
+        {
+          "type": "p",
+          "content": "A plain `sync` also sets up the project's memory folder, points Claude Code at it, adds the managed block to `AGENTS.md`, and adds the deny rules that stop the agent from editing the log folders. `--agent` limits it to one agent (then only that agent's sessions are saved), and `--all` does the same for every project the agents know."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--all",
+          "flags": [
+            "--all"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Every project the agents know."
+        },
+        {
+          "name": "--agent",
+          "flags": [
+            "--agent"
+          ],
+          "positional": false,
+          "value": "{claude|codex}",
+          "choices": [
+            "claude",
+            "codex"
+          ],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill sync",
+          "meaning": "Save this project's earlier sessions and set up its memory."
+        },
+        {
+          "command": "backfill sync --all",
+          "meaning": "Do it for every project the agents know."
+        },
+        {
+          "command": "backfill sync --agent codex --json",
+          "meaning": "Only Codex sessions, as JSON."
+        }
+      ],
+      "files": [
+        "`.claude-logs/`, `.codex-logs/`",
+        "`.agents/memory/`",
+        "`.claude/settings.local.json`",
+        "`AGENTS.md`"
+      ],
+      "see_also": [
+        "install",
+        "memory",
+        "status",
+        "doctor"
+      ]
+    },
+    {
+      "name": "list",
+      "summary": "Projects logged on this machine.",
+      "group": "sessions",
+      "internal": false,
+      "synopsis": "backfill list [--json]",
+      "description": [
+        {
+          "type": "p",
+          "content": "List the projects logged on this machine (the registry in `~/.backfill/projects.json`), one line each with the number of sessions per agent."
+        }
+      ],
+      "options": [
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill list",
+          "meaning": "Every logged project."
+        },
+        {
+          "command": "backfill list --json",
+          "meaning": "The same, for a script."
+        }
+      ],
+      "files": [
+        "`~/.backfill/projects.json`"
+      ],
+      "see_also": [
+        "status",
+        "recap"
+      ]
+    },
+    {
+      "name": "summary",
+      "summary": "Sessions, turns, tool calls and tokens of this project.",
+      "group": "sessions",
+      "internal": false,
+      "synopsis": "backfill summary [--project PATH] [--json] [--days N]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Count what this project's logs hold: per agent the sessions, turns, tool calls, tokens and size, the models used and the number of sessions per day over `--days` (default 14)."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--days",
+          "flags": [
+            "--days"
+          ],
+          "positional": false,
+          "value": "N",
+          "choices": [],
+          "default": "14",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill summary",
+          "meaning": "The last two weeks."
+        },
+        {
+          "command": "backfill summary --days 90 --json",
+          "meaning": "The last quarter, as JSON."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "recap",
+        "status",
+        "search"
+      ]
+    },
+    {
+      "name": "search",
+      "summary": "Find text in the readable histories.",
+      "group": "sessions",
+      "internal": false,
+      "synopsis": "backfill search [--project PATH] [--json] [--agent {claude|codex}] [--limit N] query",
+      "description": [
+        {
+          "type": "p",
+          "content": "Find text in the readable histories of this project, newest history first. Each hit shows the agent, session, file, line number and the matching line. `--agent` limits it to one agent, `--limit` caps the hits (default 30)."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--agent",
+          "flags": [
+            "--agent"
+          ],
+          "positional": false,
+          "value": "{claude|codex}",
+          "choices": [
+            "claude",
+            "codex"
+          ],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        },
+        {
+          "name": "--limit",
+          "flags": [
+            "--limit"
+          ],
+          "positional": false,
+          "value": "N",
+          "choices": [],
+          "default": "30",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        }
+      ],
+      "arguments": [
+        {
+          "name": "query",
+          "flags": [],
+          "positional": true,
+          "value": "QUERY",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        }
+      ],
+      "examples": [
+        {
+          "command": "backfill search \"cache invalidation\"",
+          "meaning": "Where was it discussed?"
+        },
+        {
+          "command": "backfill search migration --agent codex --limit 5",
+          "meaning": "Five Codex hits."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "show",
+        "letters",
+        "recap"
+      ]
+    },
+    {
+      "name": "show",
+      "summary": "Print a session's readable history (latest by default).",
+      "group": "sessions",
+      "internal": false,
+      "synopsis": "backfill show [--project PATH] [--path] [session]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Print a session's readable history; the latest session by default, or the one whose id starts with the given characters. `--path` prints only the file path."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--path",
+          "flags": [
+            "--path"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Print only the file path."
+        }
+      ],
+      "arguments": [
+        {
+          "name": "session",
+          "flags": [],
+          "positional": true,
+          "value": "SESSION",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Session id or its first characters."
+        }
+      ],
+      "examples": [
+        {
+          "command": "backfill show",
+          "meaning": "The latest session."
+        },
+        {
+          "command": "backfill show 3d87dab7 --path",
+          "meaning": "Where that session's history is."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "search",
+        "digest",
+        "recap"
+      ]
+    },
+    {
+      "name": "digest",
+      "summary": "Markdown hand-off of the latest sessions (paste it into a new session).",
+      "group": "sessions",
+      "internal": false,
+      "synopsis": "backfill digest [--project PATH] [--sessions N]",
+      "description": [
+        {
+          "type": "p",
+          "content": "A plain markdown hand-off of the latest sessions (`--sessions`, default 3), to paste into a fresh session so it can continue. No agent is involved. This is not the knowledge digest of `mine --digest`, and not the handoff that `backfill handoff` asks an agent to write."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--sessions",
+          "flags": [
+            "--sessions"
+          ],
+          "positional": false,
+          "value": "N",
+          "choices": [],
+          "default": "3",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill digest",
+          "meaning": "The last three sessions."
+        },
+        {
+          "command": "backfill digest --sessions 1",
+          "meaning": "Only the latest."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "handoff",
+        "recap",
+        "show"
+      ]
+    },
+    {
+      "name": "recap",
+      "summary": "What happened since a time, across projects (markdown).",
+      "group": "sessions",
+      "internal": false,
+      "synopsis": "backfill recap [--project PATH] [--since WHEN] [--all]",
+      "description": [
+        {
+          "type": "p",
+          "content": "What happened since a time: per project, one line per session with the time of its last activity, the agent, the title and the number of turns and tool calls. `--since` takes `today`, `yesterday`, `36h`, `7d`, `2w` or `YYYY-MM-DD` (default `1d`; `today` and a bare date start at midnight UTC). `--all` covers every project logged on this machine."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--since",
+          "flags": [
+            "--since"
+          ],
+          "positional": false,
+          "value": "WHEN",
+          "choices": [],
+          "default": "1d",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Start at today, yesterday, 36h, 7d, 2w or YYYY-MM-DD (default 1d)."
+        },
+        {
+          "name": "--all",
+          "flags": [
+            "--all"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Every project logged on this machine."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill recap",
+          "meaning": "The last day."
+        },
+        {
+          "command": "backfill recap --since 7d --all",
+          "meaning": "The last week, everywhere."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "summary",
+        "handoff",
+        "digest"
+      ]
+    },
+    {
+      "name": "export",
+      "summary": "Zip this project's logs.",
+      "group": "sessions",
+      "internal": false,
+      "synopsis": "backfill export [--project PATH] --output PATH",
+      "description": [
+        {
+          "type": "p",
+          "content": "Write this project's log folders into a zip archive, with paths relative to the project. Temporary and lock files are left out. `--output` is required. The archive holds everything the logs hold, so treat it like the logs."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--output",
+          "flags": [
+            "--output"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": true,
+          "path": true,
+          "help": ""
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill export --output logs.zip",
+          "meaning": "Archive this project's logs."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "audit",
+        "retain"
+      ]
+    },
+    {
+      "name": "retain",
+      "summary": "Delete old journals (dry run unless --apply).",
+      "group": "sessions",
+      "internal": false,
+      "synopsis": "backfill retain [--project PATH] [--days N] [--include-sessions] [--apply]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Delete old journals. It is a dry run unless `--apply` is given. `--days` sets the age in days, at least 1 (default `[retention] days` of the project; when neither is set the command exits with status 2). `--include-sessions` also removes whole old sessions: history, transcript and state. Nothing outside the project's log folders is ever deleted."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--days",
+          "flags": [
+            "--days"
+          ],
+          "positional": false,
+          "value": "N",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "default: [retention] days from the project config."
+        },
+        {
+          "name": "--include-sessions",
+          "flags": [
+            "--include-sessions"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Also remove whole old sessions (history, transcript, state)."
+        },
+        {
+          "name": "--apply",
+          "flags": [
+            "--apply"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill retain --days 90",
+          "meaning": "List the journals older than 90 days."
+        },
+        {
+          "command": "backfill retain --days 90 --include-sessions --apply",
+          "meaning": "Delete them, sessions too."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "clean",
+        "export",
+        "backfill.toml"
+      ]
+    },
+    {
+      "name": "audit",
+      "summary": "Look for secrets in the logs.",
+      "group": "sessions",
+      "internal": false,
+      "synopsis": "backfill audit [--project PATH] [--json] [--fix] [--strict] [--include-transcripts]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Look for secrets (API keys, tokens, private keys, passwords) in the existing logs. `--fix` redacts them in journals and histories; raw transcript copies are the agent's own record and are edited only with `--include-transcripts`. Plain `audit` always exits 0; `--strict` exits 1 while secrets remain (after `--fix`, if given), so it can gate a commit."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--fix",
+          "flags": [
+            "--fix"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Redact them in journals and histories."
+        },
+        {
+          "name": "--strict",
+          "flags": [
+            "--strict"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Exit 1 when secrets remain (after --fix, if given), so it can gate a commit."
+        },
+        {
+          "name": "--include-transcripts",
+          "flags": [
+            "--include-transcripts"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "With --fix: also edit the raw transcript copies."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill audit",
+          "meaning": "Report findings."
+        },
+        {
+          "command": "backfill audit --fix --strict",
+          "meaning": "Redact, and fail if any remain."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "mine",
+        "export",
+        "backfill.toml"
+      ]
+    },
+    {
+      "name": "memory",
+      "summary": "Machine-wide memory shared with every project: status, pull, promote.",
+      "group": "memory",
+      "internal": false,
+      "synopsis": "backfill memory [--project PATH] [--json] [--force] [{status|pull|promote}] [file]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Project memory is one folder, `.agents/memory/` by default, that both agents read and write; it ignores itself in git. A machine-wide folder, `~/.backfill/memory/`, holds facts shared by every project."
+        },
+        {
+          "type": "ul",
+          "content": [
+            "`status` (the default) shows the global files and what `pull` would change.",
+            "`pull` mirrors the global files into this project's `global/` subfolder.",
+            "`promote FILE` publishes a file of this project's memory to the global folder; an existing file of the same name is replaced only with `--force`."
+          ]
+        },
+        {
+          "type": "p",
+          "content": "Files in the mirrored `global/` folder are not edited in place; change them with `promote`."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--force",
+          "flags": [
+            "--force"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "promote: replace a global file of the same name."
+        }
+      ],
+      "arguments": [
+        {
+          "name": "action",
+          "flags": [],
+          "positional": true,
+          "value": "{status|pull|promote}",
+          "choices": [
+            "status",
+            "pull",
+            "promote"
+          ],
+          "default": "status",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        },
+        {
+          "name": "file",
+          "flags": [],
+          "positional": true,
+          "value": "FILE",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "promote: the memory file of this project to publish."
+        }
+      ],
+      "examples": [
+        {
+          "command": "backfill memory",
+          "meaning": "Show the global memory and what is pending here."
+        },
+        {
+          "command": "backfill memory pull",
+          "meaning": "Mirror the global memory into this project."
+        },
+        {
+          "command": "backfill memory promote .agents/memory/build-rules.md",
+          "meaning": "Publish a project fact to every project."
+        }
+      ],
+      "files": [
+        "`.agents/memory/`",
+        "`~/.backfill/memory/`"
+      ],
+      "see_also": [
+        "sync",
+        "mine",
+        "backfill.toml"
+      ]
+    },
+    {
+      "name": "mine",
+      "summary": "Find knowledge-mining material (prompts, letters, artifacts) in the saved histories; read-only.",
+      "group": "knowledge",
+      "internal": false,
+      "synopsis": "backfill mine [--project PATH] [--all] [--since WHEN] [--format {md|json}] [--max-prompt N] [--dry-run] [--check-secrets [FILE ...]] [--staged] [--rank] [--explain] [--limit N] [--review] [--decide ID ACTION] [--eval [LABELS]] [--digest] [--quiet] [--print-prompt] [--mode {DIGEST|CAPTURE}] [--push {yes|no}] [--inbox DIR] [--reindex]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Knowledge mining looks through the saved histories for what should not be lost: prompts that ask for knowledge to be captured (`strong` when they ask for capture and name knowledge, `loose` otherwise), post-mortem letters and knowledge artifacts such as handoffs and plans. A plain scan is read-only and redacted, and remembers when it last ran, so the next scan starts there. `--since` overrides that: `today`, `yesterday`, `36h`, `7d`, `2w` or `YYYY-MM-DD` (a date starts at midnight UTC)."
+        },
+        {
+          "type": "p",
+          "content": "The ranking mode (`--rank`) orders the candidates by signals (words, corrections, the same instruction in several projects, sessions that wrote documents and committed) using a local index in `~/.backfill/`. `--review` goes through the pending candidates one by one in a terminal: accept (writes a project memory file), promote (global memory), reject (remembered for good) or skip. `--decide ID ACTION` does one without prompting, and `--eval` measures the ranking against your decisions and an optional labels file."
+        },
+        {
+          "type": "p",
+          "content": "`--digest` writes today's digest to the project's inbox with no agent involved (nothing is written when nothing is new). `--print-prompt` prints the knowledge-mining prompt, which `--mode DIGEST` (one dated file, never pushes) or `CAPTURE` (updates the curated documents) fills in. `--check-secrets FILE...` exits 1 when the files, or with `--staged` the staged changes, hold something that looks like a secret."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--all",
+          "flags": [
+            "--all"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Every project logged on this machine."
+        },
+        {
+          "name": "--since",
+          "flags": [
+            "--since"
+          ],
+          "positional": false,
+          "value": "WHEN",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Start at today, yesterday, 36h, 7d, 2w or YYYY-MM-DD (default: since the last run)."
+        },
+        {
+          "name": "--format",
+          "flags": [
+            "--format"
+          ],
+          "positional": false,
+          "value": "{md|json}",
+          "choices": [
+            "md",
+            "json"
+          ],
+          "default": "md",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Output format."
+        },
+        {
+          "name": "--max-prompt",
+          "flags": [
+            "--max-prompt"
+          ],
+          "positional": false,
+          "value": "N",
+          "choices": [],
+          "default": "300",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Characters of each prompt shown (default 300)."
+        },
+        {
+          "name": "--dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Do not move the last-run mark."
+        },
+        {
+          "name": "--check-secrets",
+          "flags": [
+            "--check-secrets"
+          ],
+          "positional": false,
+          "value": "FILE",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Instead of mining: exit 1 if these files hold secrets."
+        },
+        {
+          "name": "--staged",
+          "flags": [
+            "--staged"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "With --check-secrets: also check the staged git changes of the project."
+        },
+        {
+          "name": "--rank",
+          "flags": [
+            "--rank"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Rank candidates by signals (words, corrections, repeats across projects, sessions that wrote docs) using the local index."
+        },
+        {
+          "name": "--explain",
+          "flags": [
+            "--explain"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "With --rank: show the reasons behind each score."
+        },
+        {
+          "name": "--limit",
+          "flags": [
+            "--limit"
+          ],
+          "positional": false,
+          "value": "N",
+          "choices": [],
+          "default": "20",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "With --rank/--review: how many candidates (default 20)."
+        },
+        {
+          "name": "--review",
+          "flags": [
+            "--review"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Go through pending candidates: accept (project memory), promote (global memory), reject, skip."
+        },
+        {
+          "name": "--decide",
+          "flags": [
+            "--decide"
+          ],
+          "positional": false,
+          "value": "ID ACTION",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Decide one candidate without prompting: accept | promote | reject."
+        },
+        {
+          "name": "--eval",
+          "flags": [
+            "--eval"
+          ],
+          "positional": false,
+          "value": "LABELS",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Precision of the ranking against your review decisions, and against a JSON file of labels if you pass one ({\"labels\": {\"<session>@<UTC minute>\": \"relevant|noise\"}})."
+        },
+        {
+          "name": "--digest",
+          "flags": [
+            "--digest"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Write today's digest (candidates, letters, artifacts since the last digest) to the inbox of this project; no agent involved."
+        },
+        {
+          "name": "--quiet",
+          "flags": [
+            "--quiet"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "With --digest: print nothing (for scheduled runs)."
+        },
+        {
+          "name": "--print-prompt",
+          "flags": [
+            "--print-prompt"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Print the knowledge-mining prompt (the one to paste into a session or a scheduled job)."
+        },
+        {
+          "name": "--mode",
+          "flags": [
+            "--mode"
+          ],
+          "positional": false,
+          "value": "{DIGEST|CAPTURE}",
+          "choices": [
+            "DIGEST",
+            "CAPTURE"
+          ],
+          "default": "DIGEST",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "With --print-prompt: DIGEST writes one dated inbox file, CAPTURE updates the curated docs."
+        },
+        {
+          "name": "--push",
+          "flags": [
+            "--push"
+          ],
+          "positional": false,
+          "value": "{yes|no}",
+          "choices": [
+            "yes",
+            "no"
+          ],
+          "default": "no",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "With --print-prompt: may the run push (CAPTURE only; default no)."
+        },
+        {
+          "name": "--inbox",
+          "flags": [
+            "--inbox"
+          ],
+          "positional": false,
+          "value": "DIR",
+          "choices": [],
+          "default": "docs/knowledge/inbox",
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Where a digest is written, relative to the project (--print-prompt, --digest)."
+        },
+        {
+          "name": "--reindex",
+          "flags": [
+            "--reindex"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Delete the local index first and rebuild it."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill mine --since 7d",
+          "meaning": "What asked for knowledge capture in the last week."
+        },
+        {
+          "command": "backfill mine --all --rank --explain --limit 10",
+          "meaning": "The ten best candidates across projects, with the reasons."
+        },
+        {
+          "command": "backfill mine --review",
+          "meaning": "Decide pending candidates in a terminal."
+        },
+        {
+          "command": "backfill mine --decide 1a2b3c4d5e6f reject",
+          "meaning": "Reject one candidate for good."
+        },
+        {
+          "command": "backfill mine --digest",
+          "meaning": "Write today's digest into the inbox."
+        },
+        {
+          "command": "backfill mine --check-secrets notes.md --staged",
+          "meaning": "Gate a commit on secrets."
+        }
+      ],
+      "files": [
+        "`~/.backfill/mine-index.sqlite`, `~/.backfill/mine-state.json`, `~/.backfill/mine-decisions.json`",
+        "`docs/knowledge/inbox/` (digests)"
+      ],
+      "see_also": [
+        "letters",
+        "schedule",
+        "agent",
+        "memory",
+        "handoff"
+      ]
+    },
+    {
+      "name": "letters",
+      "summary": "Post-mortem letters: search before a task, create from the template, check the format, migrate the older folder names.",
+      "group": "knowledge",
+      "internal": false,
+      "synopsis": "backfill letters [--project PATH] [--json] [--keywords KEYWORDS] [--agent {claude|codex}] [--all] [--limit N] {search|new|check|migrate} [words ...]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Post-mortem letters record a mistake, what it cost and how to prevent it. They live in `.claude-letters/` and `.codex-letters/` (the folder of the agent in use is picked from the environment) and carry `Trigger`, `Impact`, `Correction` and `Prevention` fields."
+        },
+        {
+          "type": "ul",
+          "content": [
+            "`search WORDS` finds letters by task words before a task starts: keyword hits rank above title hits above body hits, in both agents' folders. `--all` searches every project.",
+            "`new TITLE` creates a letter from the template; `--keywords a,b` fills the keywords, and the file name starts with the first three.",
+            "`check` verifies the format of every letter (exit 1 on problems).",
+            "`migrate` renames the older `_claude_letters` and `_codex_letters` folders. Where the new folder already exists the files move one by one, and a file that is already there is never replaced: it is kept and listed."
+          ]
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--keywords",
+          "flags": [
+            "--keywords"
+          ],
+          "positional": false,
+          "value": "KEYWORDS",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "new: comma-separated keywords (the file name starts with the first three)."
+        },
+        {
+          "name": "--agent",
+          "flags": [
+            "--agent"
+          ],
+          "positional": false,
+          "value": "{claude|codex}",
+          "choices": [
+            "claude",
+            "codex"
+          ],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "new: which agent's folder (default: the agent in use now, detected from the environment)."
+        },
+        {
+          "name": "--all",
+          "flags": [
+            "--all"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Search/check: every project logged on this machine."
+        },
+        {
+          "name": "--limit",
+          "flags": [
+            "--limit"
+          ],
+          "positional": false,
+          "value": "N",
+          "choices": [],
+          "default": "8",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "search: how many letters (default 8)."
+        }
+      ],
+      "arguments": [
+        {
+          "name": "action",
+          "flags": [],
+          "positional": true,
+          "value": "{search|new|check|migrate}",
+          "choices": [
+            "search",
+            "new",
+            "check",
+            "migrate"
+          ],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        },
+        {
+          "name": "words",
+          "flags": [],
+          "positional": true,
+          "value": "WORDS",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "search: the task words; new: the title."
+        }
+      ],
+      "examples": [
+        {
+          "command": "backfill letters search wordpress plugin update",
+          "meaning": "Look for earlier mistakes before starting."
+        },
+        {
+          "command": "backfill letters new Cache not cleared after deploy --keywords cache,deploy",
+          "meaning": "Create a letter to fill in."
+        },
+        {
+          "command": "backfill letters check --all",
+          "meaning": "Check the format of every project's letters."
+        },
+        {
+          "command": "backfill letters migrate",
+          "meaning": "Rename the older folders in this project."
+        }
+      ],
+      "files": [
+        "`.claude-letters/`, `.codex-letters/`"
+      ],
+      "see_also": [
+        "mine",
+        "agent",
+        "handoff"
+      ]
+    },
+    {
+      "name": "schedule",
+      "summary": "Run `mine --digest` for this project daily or weekly (launchd on macOS, Task Scheduler on Windows; no agent is started).",
+      "group": "knowledge",
+      "internal": false,
+      "synopsis": "backfill schedule [--project PATH] [--json] [--every {daily|weekly}] [--inbox DIR] [--dry-run] {install|uninstall|status}",
+      "description": [
+        {
+          "type": "p",
+          "content": "Run `mine --digest` for this project daily or weekly: a per-user launchd agent on macOS or a Task Scheduler task on Windows. No agent is started; the job only writes a digest into the inbox when something is new. It needs `backfill install` first. `--dry-run` prints what would be installed and changes nothing; `status` shows the schedule and its last result, `uninstall` removes it. This job is only tested with stand-ins on Windows, so run `schedule install --dry-run` first."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--every",
+          "flags": [
+            "--every"
+          ],
+          "positional": false,
+          "value": "{daily|weekly}",
+          "choices": [
+            "daily",
+            "weekly"
+          ],
+          "default": "daily",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        },
+        {
+          "name": "--inbox",
+          "flags": [
+            "--inbox"
+          ],
+          "positional": false,
+          "value": "DIR",
+          "choices": [],
+          "default": "docs/knowledge/inbox",
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": ""
+        },
+        {
+          "name": "--dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "install: print what would be installed and change nothing."
+        }
+      ],
+      "arguments": [
+        {
+          "name": "action",
+          "flags": [],
+          "positional": true,
+          "value": "{install|uninstall|status}",
+          "choices": [
+            "install",
+            "uninstall",
+            "status"
+          ],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        }
+      ],
+      "examples": [
+        {
+          "command": "backfill schedule install --every weekly --dry-run",
+          "meaning": "Preview a weekly job."
+        },
+        {
+          "command": "backfill schedule install",
+          "meaning": "Install a daily job."
+        },
+        {
+          "command": "backfill schedule status",
+          "meaning": "When did it last run?"
+        },
+        {
+          "command": "backfill schedule uninstall",
+          "meaning": "Remove the job."
+        }
+      ],
+      "files": [
+        "`~/Library/LaunchAgents/com.backfill-digest-*.plist` (macOS), Task Scheduler (Windows)",
+        "`~/.backfill/schedules.json`, `~/.backfill/digest-errors.log`"
+      ],
+      "see_also": [
+        "mine",
+        "install"
+      ]
+    },
+    {
+      "name": "handoff",
+      "summary": "Print the prompt that makes an agent write the handoff for recent work into the knowledge folder (--check verifies the result).",
+      "group": "knowledge",
+      "internal": false,
+      "synopsis": "backfill handoff [--project PATH] [--json] [--since WHEN] [--dir DIR] [--check FILE] [--latest]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Print the prompt that makes an agent write the handoff for the recent work into the project's knowledge folder (`knowledge/handoffs/` where the project keeps a private `knowledge/` folder, otherwise `docs/knowledge/handoffs/`). Paste it into a Claude Code or Codex session, or say \"run `backfill handoff` and do what it says\". Nothing runs by itself and backfill never starts an agent."
+        },
+        {
+          "type": "p",
+          "content": "The prompt carries a context pack gathered without a model: branch, uncommitted files, commits and sessions of the window with where each session ended, letters and task files that changed, and earlier handoffs. The agent is told to treat it as leads, verify each, mark anything unverified, and write only that one file. `--since` sets how far back the pack looks (default `[handoff] window`: `last-handoff`, from the newest handoff of the project, 7 days back while there is none, and never less than a day), and `--dir` the folder. The newest handoff is dated by the `YYYY-MM-DD` in its file name, else by the file's age."
+        },
+        {
+          "type": "p",
+          "content": "`--check FILE` verifies a written handoff against the repository: required sections, placeholders, secrets, and that every path and commit it names exists. It exits 1 on errors, so it can gate a commit. `--latest` prints the path of the newest handoff, to attach to a new session."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--since",
+          "flags": [
+            "--since"
+          ],
+          "positional": false,
+          "value": "WHEN",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "How far back the context pack looks: last-handoff, today, yesterday, 36h, 7d, 2w or YYYY-MM-DD (default: [handoff] window, last-handoff)."
+        },
+        {
+          "name": "--dir",
+          "flags": [
+            "--dir"
+          ],
+          "positional": false,
+          "value": "DIR",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Knowledge folder for the handoff, relative to the project (default: [handoff] dir, else knowledge/handoffs or docs/knowledge/handoffs)."
+        },
+        {
+          "name": "--check",
+          "flags": [
+            "--check"
+          ],
+          "positional": false,
+          "value": "FILE",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Verify a written handoff: sections, that every path and commit it names exists, no placeholder, no secret (exit 1 on errors)."
+        },
+        {
+          "name": "--latest",
+          "flags": [
+            "--latest"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Print the path of the newest handoff in the knowledge folder (to resume from it)."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill handoff",
+          "meaning": "Print the handoff prompt."
+        },
+        {
+          "command": "backfill handoff --since 7d",
+          "meaning": "Look back a week."
+        },
+        {
+          "command": "backfill handoff --check knowledge/handoffs/2026-12-13-topic.md",
+          "meaning": "Verify what the agent wrote."
+        },
+        {
+          "command": "backfill handoff --latest",
+          "meaning": "Path of the newest handoff."
+        }
+      ],
+      "files": [
+        "`knowledge/handoffs/` or `docs/knowledge/handoffs/`"
+      ],
+      "see_also": [
+        "agent",
+        "digest",
+        "letters",
+        "recap"
+      ]
+    },
+    {
+      "name": "agent",
+      "summary": "Print the prompt for an agent task (handoff, capture, digest, repair, letter); without a task, list them.",
+      "group": "knowledge",
+      "internal": false,
+      "synopsis": "backfill agent [--project PATH] [--json] [--since WHEN] [--dir DIR] [--push {yes|no}] [--inbox DIR] [{capture|digest|handoff|letter|repair}]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Print the prompt for an agent task, so an agent session can do the work and backfill can check the result. Without a task it lists them."
+        },
+        {
+          "type": "ul",
+          "content": [
+            "`handoff`: write the handoff for recent work (the same as `backfill handoff`).",
+            "`capture`: update the lasting documents from the lessons of the session (`--push yes` lets the run push).",
+            "`digest`: write one dated knowledge digest into the inbox. This is the knowledge digest of `mine --digest`, not the `digest` command.",
+            "`repair`: diagnose a broken backfill setup.",
+            "`letter`: search the existing letters first, then write a post-mortem letter with `letters new`."
+          ]
+        },
+        {
+          "type": "p",
+          "content": "Every command and option these prompts name is checked against the real command line by the tests."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--since",
+          "flags": [
+            "--since"
+          ],
+          "positional": false,
+          "value": "WHEN",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "handoff: how far back the context pack looks (default: since the latest handoff, 7d back when there is none)."
+        },
+        {
+          "name": "--dir",
+          "flags": [
+            "--dir"
+          ],
+          "positional": false,
+          "value": "DIR",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "handoff: knowledge folder, relative to the project."
+        },
+        {
+          "name": "--push",
+          "flags": [
+            "--push"
+          ],
+          "positional": false,
+          "value": "{yes|no}",
+          "choices": [
+            "yes",
+            "no"
+          ],
+          "default": "no",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "capture: may the run push (default no)."
+        },
+        {
+          "name": "--inbox",
+          "flags": [
+            "--inbox"
+          ],
+          "positional": false,
+          "value": "DIR",
+          "choices": [],
+          "default": "docs/knowledge/inbox",
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Capture and digest: where digests are written, relative to the project."
+        }
+      ],
+      "arguments": [
+        {
+          "name": "task",
+          "flags": [],
+          "positional": true,
+          "value": "{capture|digest|handoff|letter|repair}",
+          "choices": [
+            "capture",
+            "digest",
+            "handoff",
+            "letter",
+            "repair"
+          ],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "The task."
+        }
+      ],
+      "examples": [
+        {
+          "command": "backfill agent",
+          "meaning": "List the tasks."
+        },
+        {
+          "command": "backfill agent letter",
+          "meaning": "The prompt for writing a post-mortem letter."
+        },
+        {
+          "command": "backfill agent capture --push no",
+          "meaning": "The capture prompt, forbidding a push."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "handoff",
+        "mine",
+        "letters",
+        "repair"
+      ]
+    },
+    {
+      "name": "clean",
+      "summary": "Map what the agents keep on this machine and prune it safely (dry run unless --apply).",
+      "group": "maintenance",
+      "internal": false,
+      "synopsis": "backfill clean [--json] [--older-than DAYS] [--only ONLY] [--scan DIR ...] [--apply] [--delete] [--empty-trash] [--restore BATCH]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Map what the agents keep on this machine (transcripts, caches, scratchpads, databases and project log folders) and prune it safely. It is a dry run unless `--apply` is given. A transcript is a removal candidate only when it is older than `--older-than` days (default 30) and backfill holds a complete saved copy. `--apply` moves the candidates into a trash folder inside the backfill data folder, so `--restore BATCH` can undo it; `--delete` removes them for good and `--empty-trash` empties the trash. Settings, credentials, skills, plugins and memories of the agents are never touched."
+        }
+      ],
+      "options": [
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--older-than",
+          "flags": [
+            "--older-than"
+          ],
+          "positional": false,
+          "value": "DAYS",
+          "choices": [],
+          "default": "30",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Only things older than this (default 30)."
+        },
+        {
+          "name": "--only",
+          "flags": [
+            "--only"
+          ],
+          "positional": false,
+          "value": "ONLY",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Comma list of: transcripts, caches, scratchpads (default: all)."
+        },
+        {
+          "name": "--scan",
+          "flags": [
+            "--scan"
+          ],
+          "positional": false,
+          "value": "DIR",
+          "choices": [],
+          "default": null,
+          "repeatable": true,
+          "required": false,
+          "path": true,
+          "help": "Also look for project log folders under DIR (repeatable)."
+        },
+        {
+          "name": "--apply",
+          "flags": [
+            "--apply"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Move the candidates to the trash folder inside the backfill data directory."
+        },
+        {
+          "name": "--delete",
+          "flags": [
+            "--delete"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "With --apply: delete for good instead of moving to the trash."
+        },
+        {
+          "name": "--empty-trash",
+          "flags": [
+            "--empty-trash"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Delete what earlier runs moved to the trash."
+        },
+        {
+          "name": "--restore",
+          "flags": [
+            "--restore"
+          ],
+          "positional": false,
+          "value": "BATCH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Move a trash batch (folder name under the trash) back."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill clean",
+          "meaning": "What the agents keep, and what could go."
+        },
+        {
+          "command": "backfill clean --only transcripts --older-than 60 --apply",
+          "meaning": "Move old, saved transcripts to the trash."
+        },
+        {
+          "command": "backfill clean --restore 20261213T101500",
+          "meaning": "Undo that batch."
+        }
+      ],
+      "files": [
+        "`~/.backfill/trash/`"
+      ],
+      "see_also": [
+        "retain",
+        "status",
+        "export"
+      ]
+    },
+    {
+      "name": "loggers",
+      "summary": "Find older logger setups in the project (project hooks, notify, command loggers, old log folders) and, with --fix, turn them off.",
+      "group": "maintenance",
+      "internal": false,
+      "synopsis": "backfill loggers [--project PATH] [--json] [--all] [--archive PATH ...] [--fix] [--dry-run]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Find older logger setups that are still active in a project: a project `notify` in `.codex/config.toml` that runs one (or chains one behind backfill), older logger hooks in `.claude/settings*.json`, repository command loggers such as `codex_log_command.py`, and older log folders that are still being written. Without options it only reports."
+        },
+        {
+          "type": "p",
+          "content": "`--fix` turns them off in four steps: it copies their logs into backfill, backs the setup up (with the scripts it references) into `~/.backfill/backups/legacy-loggers/<project>-<time>/`, switches them off, and notes it in `.agents/legacy-loggers.md`. `--dry-run` previews that. `--archive PATH...` retires logger scripts for good: each file or folder is copied to the backup, verified byte for byte (SHA-256 in `manifest.json`) and removed from the working tree. `--all` covers every registered project."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--all",
+          "flags": [
+            "--all"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Every registered project."
+        },
+        {
+          "name": "--archive",
+          "flags": [
+            "--archive"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Retire older logger scripts: copy each file or folder to the backup, verify the copy byte for byte, remove it from the working tree and note it (--dry-run lists what would go)."
+        },
+        {
+          "name": "--fix",
+          "flags": [
+            "--fix"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Turn the older loggers off: copy their logs into backfill, back up their setup, switch them off, write a note."
+        },
+        {
+          "name": "--dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "With --fix: show what would change."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill loggers",
+          "meaning": "Report older loggers in this project."
+        },
+        {
+          "command": "backfill loggers --fix --dry-run",
+          "meaning": "Preview turning them off."
+        },
+        {
+          "command": "backfill loggers --fix",
+          "meaning": "Turn them off, with a backup and a note."
+        },
+        {
+          "command": "backfill loggers --archive scripts/codex_log_turn.py",
+          "meaning": "Archive a retired script."
+        }
+      ],
+      "files": [
+        "`.agents/legacy-loggers.md`",
+        "`~/.backfill/backups/legacy-loggers/`"
+      ],
+      "see_also": [
+        "doctor",
+        "status",
+        "sync"
+      ]
+    },
+    {
+      "name": "files",
+      "summary": "The files backfill put into this repository, and their git state.",
+      "group": "maintenance",
+      "internal": false,
+      "synopsis": "backfill files [--project PATH] [--json]",
+      "description": [
+        {
+          "type": "p",
+          "content": "List the files backfill itself put into this repository (the memory block in `AGENTS.md`, `.agents/backfill.toml`, the letter and inbox folders, digests, renamed letter folders) with their git state. Your own changes are only counted."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill files",
+          "meaning": "What did backfill add here?"
+        },
+        {
+          "command": "backfill files --json",
+          "meaning": "The same, for a script."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "commit",
+        "status"
+      ]
+    },
+    {
+      "name": "commit",
+      "summary": "Commit only backfill's own files (migration, setup, digests), each group on its own; never pushes.",
+      "group": "maintenance",
+      "internal": false,
+      "synopsis": "backfill commit [--project PATH] [--json] [--only {migration|setup|digests} ...] [--dry-run]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Commit only backfill's own files, each group on its own: `migration` (renamed letter folders), `setup` (config, memory block, folder READMEs, the loggers note) and `digests`. The message says what, why, what is affected, how it was kept safe and how it was verified, and carries no attribution line. It never pushes and never uses `--no-verify`, so a failing repository hook leaves nothing staged. It refuses to start when something is already staged, checks that the staged files are exactly its own, and skips a digest that matches a secret pattern. `AGENTS.md` counts only while the memory block is the whole change."
+        }
+      ],
+      "options": [
+        {
+          "name": "--project",
+          "flags": [
+            "--project"
+          ],
+          "positional": false,
+          "value": "PATH",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": true,
+          "help": "Project folder (default: the current directory's project)."
+        },
+        {
+          "name": "--json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Machine-readable output."
+        },
+        {
+          "name": "--only",
+          "flags": [
+            "--only"
+          ],
+          "positional": false,
+          "value": "{migration|setup|digests}",
+          "choices": [
+            "migration",
+            "setup",
+            "digests"
+          ],
+          "default": null,
+          "repeatable": true,
+          "required": false,
+          "path": false,
+          "help": "Only this group (repeatable)."
+        },
+        {
+          "name": "--dry-run",
+          "flags": [
+            "--dry-run"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Show what would be committed."
+        }
+      ],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill commit --dry-run",
+          "meaning": "Show what would be committed."
+        },
+        {
+          "command": "backfill commit --only setup",
+          "meaning": "Commit only the setup group."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "files",
+        "sync",
+        "mine"
+      ]
+    },
+    {
+      "name": "man",
+      "summary": "Print a manual page as roff source (pipe it to `man -l -`).",
+      "group": "manual",
+      "internal": false,
+      "synopsis": "backfill man [--list] [{backfill|install|uninstall|init|on|off|config|status|doctor|repair|sync|list|summary|search|show|digest|recap|export|retain|audit|memory|mine|letters|schedule|handoff|agent|clean|loggers|files|commit|man|completion|version|hook|notify|backfill.toml}]",
+      "description": [
+        {
+          "type": "p",
+          "content": "Print a manual page as roff source (`man 7 man` describes the format), generated from the live command line. Without a name it prints the main page, `backfill(1)`; with a command name, for example `install`, that command's page; `backfill.toml` prints the settings file page, `backfill.toml(5)`. `--list` names every page."
+        },
+        {
+          "type": "p",
+          "content": "The pages shipped with the source tree under `man/` are generated from the same data. To read one without installing it, use `backfill man install | man -l -`."
+        }
+      ],
+      "options": [
+        {
+          "name": "--list",
+          "flags": [
+            "--list"
+          ],
+          "positional": false,
+          "value": null,
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "Name every page instead of printing one."
+        }
+      ],
+      "arguments": [
+        {
+          "name": "page",
+          "flags": [],
+          "positional": true,
+          "value": "{backfill|install|uninstall|init|on|off|config|status|doctor|repair|sync|list|summary|search|show|digest|recap|export|retain|audit|memory|mine|letters|schedule|handoff|agent|clean|loggers|files|commit|man|completion|version|hook|notify|backfill.toml}",
+          "choices": [
+            "backfill",
+            "install",
+            "uninstall",
+            "init",
+            "on",
+            "off",
+            "config",
+            "status",
+            "doctor",
+            "repair",
+            "sync",
+            "list",
+            "summary",
+            "search",
+            "show",
+            "digest",
+            "recap",
+            "export",
+            "retain",
+            "audit",
+            "memory",
+            "mine",
+            "letters",
+            "schedule",
+            "handoff",
+            "agent",
+            "clean",
+            "loggers",
+            "files",
+            "commit",
+            "man",
+            "completion",
+            "version",
+            "hook",
+            "notify",
+            "backfill.toml"
+          ],
+          "default": "backfill",
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "The page: a command, `backfill.toml`, or `backfill` for the main page (default)."
+        }
+      ],
+      "examples": [
+        {
+          "command": "backfill man | man -l -",
+          "meaning": "Read the main page."
+        },
+        {
+          "command": "backfill man install | man -l -",
+          "meaning": "Read the page of one command."
+        },
+        {
+          "command": "backfill man backfill.toml | man -l -",
+          "meaning": "Read the settings file page."
+        },
+        {
+          "command": "backfill man --list",
+          "meaning": "Name every page."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "completion",
+        "version"
+      ]
+    },
+    {
+      "name": "completion",
+      "summary": "Print a tab-completion script for bash, zsh or fish.",
+      "group": "manual",
+      "internal": false,
+      "synopsis": "backfill completion {bash|zsh|fish}",
+      "description": [
+        {
+          "type": "p",
+          "content": "Print a tab-completion script for a shell: `bash`, `zsh` or `fish`. It lists the commands, each command's options and the fixed choices of the options that have them. Add it to your shell's start-up, for example `eval \"$(backfill completion bash)\"` in `~/.bashrc`, `backfill completion zsh > ~/.zsh/completions/_backfill`, or `backfill completion fish > ~/.config/fish/completions/backfill.fish`."
+        }
+      ],
+      "options": [],
+      "arguments": [
+        {
+          "name": "shell",
+          "flags": [],
+          "positional": true,
+          "value": "{bash|zsh|fish}",
+          "choices": [
+            "bash",
+            "zsh",
+            "fish"
+          ],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        }
+      ],
+      "examples": [
+        {
+          "command": "backfill completion bash",
+          "meaning": "The bash script."
+        },
+        {
+          "command": "backfill completion zsh",
+          "meaning": "The zsh script."
+        },
+        {
+          "command": "backfill completion fish",
+          "meaning": "The fish script."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "man"
+      ]
+    },
+    {
+      "name": "version",
+      "summary": "Print the version.",
+      "group": "manual",
+      "internal": false,
+      "synopsis": "backfill version",
+      "description": [
+        {
+          "type": "p",
+          "content": "Print the version of backfill that is running."
+        }
+      ],
+      "options": [],
+      "arguments": [],
+      "examples": [
+        {
+          "command": "backfill version",
+          "meaning": "For a bug report: this, your OS and the output of `backfill doctor`."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "doctor",
+        "status"
+      ]
+    },
+    {
+      "name": "hook",
+      "summary": "Handle one agent hook event from stdin (used by the installed hooks).",
+      "group": "internal",
+      "internal": true,
+      "synopsis": "backfill hook {claude|codex}",
+      "description": [
+        {
+          "type": "p",
+          "content": "Handle one agent hook event. It is called by the hooks `backfill install` registers, not by hand: it reads the event as JSON on standard input, saves it to the project's logs, and, for a few events, prints a JSON reply the agent understands. It always exits with status 0 and never raises: a problem is written to `~/.backfill/hook-errors.log`, so a logging failure cannot block a session."
+        }
+      ],
+      "options": [],
+      "arguments": [
+        {
+          "name": "agent",
+          "flags": [],
+          "positional": true,
+          "value": "{claude|codex}",
+          "choices": [
+            "claude",
+            "codex"
+          ],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        }
+      ],
+      "examples": [
+        {
+          "command": "backfill hook claude",
+          "meaning": "Read one Claude Code event as JSON on standard input."
+        }
+      ],
+      "files": [
+        "`~/.backfill/hook-errors.log`"
+      ],
+      "see_also": [
+        "notify",
+        "install",
+        "doctor"
+      ]
+    },
+    {
+      "name": "notify",
+      "summary": "Codex notify entry point (used by the installed config).",
+      "group": "internal",
+      "internal": true,
+      "synopsis": "backfill notify [--previous-notify PREVIOUS-NOTIFY] [payload]",
+      "description": [
+        {
+          "type": "p",
+          "content": "The Codex `notify` entry point, called by the setting `backfill install` writes to `~/.codex/config.toml`. Codex passes a JSON payload as the last argument. backfill logs it, then runs the command given in `--previous-notify` (a JSON array) with the same payload, so a notify command that was there before keeps working. It always exits with status 0."
+        }
+      ],
+      "options": [
+        {
+          "name": "--previous-notify",
+          "flags": [
+            "--previous-notify"
+          ],
+          "positional": false,
+          "value": "PREVIOUS-NOTIFY",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": "JSON array: command to hand the payload on to."
+        }
+      ],
+      "arguments": [
+        {
+          "name": "payload",
+          "flags": [],
+          "positional": true,
+          "value": "PAYLOAD",
+          "choices": [],
+          "default": null,
+          "repeatable": false,
+          "required": false,
+          "path": false,
+          "help": ""
+        }
+      ],
+      "examples": [
+        {
+          "command": "backfill notify '{\"type\": \"agent-turn-complete\"}'",
+          "meaning": "Replay a Codex notification."
+        }
+      ],
+      "files": [],
+      "see_also": [
+        "hook",
+        "install"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "section": "",
+      "key": "enabled",
+      "default": "true",
+      "description": "`false` logs nothing for the project."
+    },
+    {
+      "section": "",
+      "key": "agents",
+      "default": "[\"claude\", \"codex\"]",
+      "description": "Which agents to log here: `claude`, `codex`."
+    },
+    {
+      "section": "logs",
+      "key": "claude_dir",
+      "default": "\".claude-logs\"",
+      "description": "Claude's log folder, relative to the project; the folder ignores itself in git."
+    },
+    {
+      "section": "logs",
+      "key": "codex_dir",
+      "default": "\".codex-logs\"",
+      "description": "Codex's log folder, relative to the project."
+    },
+    {
+      "section": "logs",
+      "key": "layout",
+      "default": "\"flat\"",
+      "description": "`flat`, or `monthly` to put journals, histories and transcripts into `YYYY-MM/` folders (existing files are found wherever they are)."
+    },
+    {
+      "section": "logs",
+      "key": "protect",
+      "default": "true",
+      "description": "`backfill sync` adds Claude Code deny rules so the agent cannot edit the log folders."
+    },
+    {
+      "section": "capture",
+      "key": "preset",
+      "default": "\"standard\"",
+      "description": "`minimal`, `standard` or `everything`; the keys below override what the preset sets."
+    },
+    {
+      "section": "capture",
+      "key": "transcripts",
+      "default": "\"raw\"",
+      "description": "`raw` keeps the agent's transcript as is, `redacted` removes secrets from the copy too, `off` keeps none."
+    },
+    {
+      "section": "capture",
+      "key": "codex_profile",
+      "default": "\"standard\"",
+      "description": "Which Codex lifecycle hooks are installed: `minimal`, `standard` or `full`."
+    },
+    {
+      "section": "capture",
+      "key": "journal_events",
+      "default": "true",
+      "description": "Write the daily event journal."
+    },
+    {
+      "section": "capture",
+      "key": "copy_artifacts",
+      "default": "true",
+      "description": "Copy what a session produced besides its transcript: edit backups, todos, subagent logs."
+    },
+    {
+      "section": "capture",
+      "key": "scratchpad",
+      "default": "\"manifest\"",
+      "description": "`off`, `manifest` (list the files) or `copy`, for Claude's scratchpad files and Codex's generated images."
+    },
+    {
+      "section": "capture",
+      "key": "scratchpad_max_mb",
+      "default": "5",
+      "description": "The largest single file `scratchpad = \"copy\"` keeps, in MB."
+    },
+    {
+      "section": "capture",
+      "key": "exclude_tools",
+      "default": "[]",
+      "description": "Tool names whose output is left out of the history and journal, for example `[\"Read\", \"Glob\"]`."
+    },
+    {
+      "section": "capture",
+      "key": "session_max_mb",
+      "default": "0",
+      "description": "Cap on one session's readable history in MB; `0` is no cap."
+    },
+    {
+      "section": "capture",
+      "key": "event_value_limit",
+      "default": "20000",
+      "description": "Characters of any one value kept in the event journal."
+    },
+    {
+      "section": "capture",
+      "key": "markdown_text_limit",
+      "default": "20000",
+      "description": "Characters of one message kept in the readable history."
+    },
+    {
+      "section": "capture",
+      "key": "markdown_tool_input_limit",
+      "default": "2000",
+      "description": "Characters of a tool call's input kept in the readable history."
+    },
+    {
+      "section": "capture",
+      "key": "markdown_tool_output_limit",
+      "default": "4000",
+      "description": "Characters of a tool result kept in the readable history."
+    },
+    {
+      "section": "redact",
+      "key": "enabled",
+      "default": "true",
+      "description": "Strip API keys, tokens, private keys and passwords from the logs."
+    },
+    {
+      "section": "redact",
+      "key": "extra_patterns",
+      "default": "[]",
+      "description": "Extra regular expressions to redact, for example `[\"ACME-[0-9]{8}\"]`."
+    },
+    {
+      "section": "retention",
+      "key": "days",
+      "default": "0",
+      "description": "`backfill retain` removes journals older than this many days; `0` keeps everything."
+    },
+    {
+      "section": "context",
+      "key": "announce",
+      "default": "true",
+      "description": "Tell the agent at session start where earlier sessions are kept."
+    },
+    {
+      "section": "context",
+      "key": "resume",
+      "default": "false",
+      "description": "Also hand the agent a short digest of the previous session."
+    },
+    {
+      "section": "context",
+      "key": "notes",
+      "default": "\"\"",
+      "description": "Extra lines added to the session-start context."
+    },
+    {
+      "section": "mine",
+      "key": "capture_words",
+      "default": "[]",
+      "description": "Extra words that mark a prompt as asking for capture (machine config only)."
+    },
+    {
+      "section": "mine",
+      "key": "knowledge_words",
+      "default": "[]",
+      "description": "Extra words that mark a prompt as naming knowledge (machine config only)."
+    },
+    {
+      "section": "mine",
+      "key": "topic_words",
+      "default": "[]",
+      "description": "Extra topic words for `backfill mine` (machine config only)."
+    },
+    {
+      "section": "housekeeper",
+      "key": "enabled",
+      "default": "false",
+      "description": "Allow `repair --ask` to use the local model (machine config only)."
+    },
+    {
+      "section": "housekeeper",
+      "key": "provider",
+      "default": "\"ollama\"",
+      "description": "The local model server; only `ollama` is supported."
+    },
+    {
+      "section": "housekeeper",
+      "key": "url",
+      "default": "\"http://127.0.0.1:11434\"",
+      "description": "Where the server listens; it should be a local address."
+    },
+    {
+      "section": "housekeeper",
+      "key": "model",
+      "default": "\"\"",
+      "description": "The model to use; empty picks the first installed model that can chat."
+    },
+    {
+      "section": "housekeeper",
+      "key": "timeout",
+      "default": "180",
+      "description": "Seconds to wait for an answer."
+    },
+    {
+      "section": "handoff",
+      "key": "dir",
+      "default": "\"\"",
+      "description": "Folder for handoffs, relative to the project; empty picks `knowledge/handoffs` or `docs/knowledge/handoffs`."
+    },
+    {
+      "section": "handoff",
+      "key": "window",
+      "default": "\"last-handoff\"",
+      "description": "How far back the handoff context pack looks: `last-handoff` (since the newest handoff, 7 days back when there is none, never less than a day), `today`, `yesterday`, `36h`, `7d`, `2w` or `YYYY-MM-DD`."
+    },
+    {
+      "section": "handoff",
+      "key": "commits",
+      "default": "30",
+      "description": "How many commits the context pack lists."
+    },
+    {
+      "section": "handoff",
+      "key": "sessions",
+      "default": "12",
+      "description": "How many sessions the context pack lists."
+    },
+    {
+      "section": "nudge",
+      "key": "enabled",
+      "default": "false",
+      "description": "`backfill status` reminds you once, after a long session, that a knowledge capture is available."
+    },
+    {
+      "section": "nudge",
+      "key": "turns",
+      "default": "30",
+      "description": "A session with this many turns counts as long."
+    },
+    {
+      "section": "nudge",
+      "key": "tool_calls",
+      "default": "150",
+      "description": "A session with this many tool calls counts as long."
+    },
+    {
+      "section": "memory",
+      "key": "enabled",
+      "default": "true",
+      "description": "`backfill sync` points Claude Code and Codex at one memory folder in the project."
+    },
+    {
+      "section": "memory",
+      "key": "dir",
+      "default": "\".agents/memory\"",
+      "description": "The memory folder, relative to the project; it ignores itself in git."
+    },
+    {
+      "section": "",
+      "key": "mode",
+      "default": "\"all\"",
+      "description": "Machine config only: all or opt-in."
+    }
+  ],
+  "machine_only_keys": [
+    "mode"
+  ],
+  "environment": [
+    {
+      "name": "BACKFILL_DISABLE",
+      "description": "Set to `1` to log nothing in this process."
+    },
+    {
+      "name": "BACKFILL_ROOT",
+      "description": "Use this folder as the project root instead of searching for one."
+    },
+    {
+      "name": "BACKFILL_HOME",
+      "description": "Move backfill's data folder (default `~/.backfill`, or `%LOCALAPPDATA%\\backfill` on Windows)."
+    },
+    {
+      "name": "BACKFILL_ALLOWLIST",
+      "description": "Folders, separated like `PATH`, to log and nothing else."
+    },
+    {
+      "name": "BACKFILL_DENYLIST",
+      "description": "Folders, separated like `PATH`, never to log."
+    },
+    {
+      "name": "BACKFILL_TAGS",
+      "description": "Extra tags written into the session records."
+    },
+    {
+      "name": "BACKFILL_IDE",
+      "description": "The IDE name written into the session records (else `IDE_NAME` or `TERM_PROGRAM`)."
+    },
+    {
+      "name": "BACKFILL_HOST",
+      "description": "The host name written into the session records (else this machine's name)."
+    },
+    {
+      "name": "BACKFILL_WORKSPACE_LABEL",
+      "description": "A workspace label written into the session records."
+    },
+    {
+      "name": "BACKFILL_TMP_DIRS",
+      "description": "Where to look for Claude Code scratchpads (default: the system temp folders)."
+    },
+    {
+      "name": "CLAUDE_CONFIG_DIR",
+      "description": "Move Claude Code's home (default `~/.claude`)."
+    },
+    {
+      "name": "CODEX_HOME",
+      "description": "Move Codex's home (default `~/.codex`)."
+    },
+    {
+      "name": "CLAUDE_PROJECT_DIR",
+      "description": "Set by Claude Code for its hooks: a hint for the project root."
+    },
+    {
+      "name": "CLAUDE_REPO_ROOT",
+      "description": "Older name for the project root hint (`BACKFILL_ROOT` wins)."
+    },
+    {
+      "name": "CODEX_REPO_ROOT",
+      "description": "Older name for the project root hint (`BACKFILL_ROOT` wins)."
+    },
+    {
+      "name": "CLAUDE_REPO_LOG_DISABLE",
+      "description": "Older name of `BACKFILL_DISABLE`."
+    },
+    {
+      "name": "CODEX_REPO_LOG_DISABLE",
+      "description": "Older name of `BACKFILL_DISABLE`."
+    },
+    {
+      "name": "CODEX_REPO_LOG_ALLOWLIST",
+      "description": "Older name of `BACKFILL_ALLOWLIST`."
+    },
+    {
+      "name": "CODEX_REPO_LOG_DENYLIST",
+      "description": "Older name of `BACKFILL_DENYLIST`."
+    },
+    {
+      "name": "CODEX_REPO_LOG_TAGS",
+      "description": "Older name of `BACKFILL_TAGS`."
+    },
+    {
+      "name": "CODEX_REPO_LOG_IDE",
+      "description": "Older name of `BACKFILL_IDE`."
+    },
+    {
+      "name": "CODEX_REPO_LOG_WORKSPACE_LABEL",
+      "description": "Older name of `BACKFILL_WORKSPACE_LABEL`."
+    },
+    {
+      "name": "CLAUDECODE",
+      "description": "Set by Claude Code in the shell of its tools; tells backfill which agent is in use (for example for `letters new`)."
+    },
+    {
+      "name": "CODEX_CI",
+      "description": "Set in Codex tool environments; with `CODEX_THREAD_ID` it tells backfill that Codex is in use."
+    },
+    {
+      "name": "CODEX_THREAD_ID",
+      "description": "Set by Codex: the id of the running session."
+    },
+    {
+      "name": "CODEX_SESSION_ID",
+      "description": "The Codex session id, when the thread id is not set."
+    },
+    {
+      "name": "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+      "description": "When set, Claude Code's own auto memory is off; `doctor` warns because backfill's memory redirect then has nothing to read."
+    }
+  ]
+}

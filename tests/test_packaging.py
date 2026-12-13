@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
+"""Packaging: the version is the same in every manifest (see ``scripts/check_versions.py``)."""
+
 from __future__ import annotations
 
 import subprocess

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """Which project a session belongs to, and whether it may be logged."""
 
 from __future__ import annotations
@@ -19,8 +22,12 @@ GROUPS = (
 DISABLE_VARS = ("BACKFILL_DISABLE", "CLAUDE_REPO_LOG_DISABLE", "CODEX_REPO_LOG_DISABLE")  # the last two: old loggers
 
 
-def find_root(cwd: str | None, env: Mapping[str, str], home: Path | None = None) -> Path | None:
-    """Project root for a session: BACKFILL_ROOT, then the nearest marker, then the working directory."""
+def find_root(cwd: str | None, env: Mapping[str, str], home: Path | None = None, shared_root: Path | None = None) -> Path | None:
+    """Project root for a session: BACKFILL_ROOT, then the nearest marker, then the working directory.
+
+    ``shared_root`` is backfill's own data folder. Its ``config.toml`` has the same path as a project config written as ``.backfill/config.toml``,
+    so a folder that merely holds the data folder (a home that is not the real one, such as a test's) is not taken for a project because of it.
+    """
     home = (home or Path.home()).resolve()
     for key in ("BACKFILL_ROOT", "CLAUDE_REPO_ROOT", "CODEX_REPO_ROOT"):
         explicit = env.get(key, "").strip()
@@ -39,9 +46,20 @@ def find_root(cwd: str | None, env: Mapping[str, str], home: Path | None = None)
         if same_path(folder, home) or folder.parent == folder:
             break  # never treat the home directory or a drive root as a project
         folders.append(folder)
+    data = shared_root.resolve() if shared_root is not None else None
+
+    def marked(folder: Path, markers: tuple[str, ...]) -> bool:
+        """Whether ``folder`` carries one of ``markers``, not counting the machine config of backfill's data folder."""
+        for name in markers:
+            if data is not None and name.startswith(".backfill/") and same_path(folder / ".backfill", data):
+                continue
+            if (folder / name).exists():
+                return True
+        return False
+
     for markers in GROUPS:
         for folder in folders:
-            if any((folder / name).exists() for name in markers):
+            if marked(folder, markers):
                 return folder
     if project_dir:
         return Path(project_dir).expanduser().resolve()
@@ -49,6 +67,9 @@ def find_root(cwd: str | None, env: Mapping[str, str], home: Path | None = None)
 
 
 def read_path_list(path: Path) -> list[Path]:
+    """Read a list of folders, one per line (blank lines, ``#`` comments and surrounding quotes ignored, ``~`` expanded); empty when
+    the file cannot be read.
+    """
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:

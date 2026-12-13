@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>backfill letters - backfill manual</title>
+<meta name="description" content="Post-mortem letters: search before a task, create from the template, check the format, migrate the older folder names.">
+<meta name="generator" content="backfill 0.4.0 scripts/build_docs.py">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" type="text/markdown" href="letters.md">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "backfill letters", "description": "Post-mortem letters: search before a task, create from the template, check the format, migrate the older folder names.", "inLanguage": "en", "about": {"@type": "SoftwareApplication", "name": "backfill", "softwareVersion": "0.4.0", "license": "https://www.apache.org/licenses/LICENSE-2.0"}}</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site"><a class="brand" href="../index.html">backfill manual</a><span class="meta">version 0.4.0 &middot; <a href="../commands.json">commands.json</a> &middot; <a href="../llms.txt">llms.txt</a></span></header>
+<div class="layout">
+<nav class="side" aria-label="Manual">
+<ul><li><a href="../index.html">Overview</a></li></ul>
+<h2>Set up and check</h2><ul><li><a href="../commands/install.html">install</a></li><li><a href="../commands/uninstall.html">uninstall</a></li><li><a href="../commands/init.html">init</a></li><li><a href="../commands/on.html">on</a></li><li><a href="../commands/off.html">off</a></li><li><a href="../commands/config.html">config</a></li><li><a href="../commands/status.html">status</a></li><li><a href="../commands/doctor.html">doctor</a></li><li><a href="../commands/repair.html">repair</a></li></ul>
+<h2>Save and read sessions</h2><ul><li><a href="../commands/sync.html">sync</a></li><li><a href="../commands/list.html">list</a></li><li><a href="../commands/summary.html">summary</a></li><li><a href="../commands/search.html">search</a></li><li><a href="../commands/show.html">show</a></li><li><a href="../commands/digest.html">digest</a></li><li><a href="../commands/recap.html">recap</a></li><li><a href="../commands/export.html">export</a></li><li><a href="../commands/retain.html">retain</a></li><li><a href="../commands/audit.html">audit</a></li></ul>
+<h2>Memory</h2><ul><li><a href="../commands/memory.html">memory</a></li></ul>
+<h2>Turn sessions into knowledge</h2><ul><li><a href="../commands/mine.html">mine</a></li><li><a href="../commands/letters.html" aria-current="page">letters</a></li><li><a href="../commands/schedule.html">schedule</a></li><li><a href="../commands/handoff.html">handoff</a></li><li><a href="../commands/agent.html">agent</a></li></ul>
+<h2>Maintenance</h2><ul><li><a href="../commands/clean.html">clean</a></li><li><a href="../commands/loggers.html">loggers</a></li><li><a href="../commands/files.html">files</a></li><li><a href="../commands/commit.html">commit</a></li></ul>
+<h2>Manual and shell</h2><ul><li><a href="../commands/man.html">man</a></li><li><a href="../commands/completion.html">completion</a></li><li><a href="../commands/version.html">version</a></li></ul>
+<h2>Internal (called by the agents)</h2><ul><li><a href="../commands/hook.html">hook</a></li><li><a href="../commands/notify.html">notify</a></li></ul>
+<h2>Reference</h2><ul><li><a href="../configuration.html">Settings (backfill.toml)</a></li><li><a href="../environment.html">Environment and files</a></li></ul>
+</nav>
+<main id="content">
+<article>
+<h1>backfill letters</h1>
+<p class="lead">Post-mortem letters: search before a task, create from the template, check the format, migrate the older folder names.</p>
+<h2 id="synopsis">Synopsis</h2>
+<pre><code>backfill letters [--project PATH] [--json] [--keywords KEYWORDS]
+    [--agent {claude|codex}] [--all] [--limit N] {search|new|check|migrate}
+    [words ...]</code></pre>
+<h2 id="description">Description</h2>
+<p>Post-mortem letters record a mistake, what it cost and how to prevent it. They live in <code class="nb">.claude-letters/</code> and <code class="nb">.codex-letters/</code> (the folder of the agent in use is picked from the environment) and carry <code class="nb">Trigger</code>, <code class="nb">Impact</code>, <code class="nb">Correction</code> and <code class="nb">Prevention</code> fields.</p>
+<ul><li><code class="nb">search WORDS</code> finds letters by task words before a task starts: keyword hits rank above title hits above body hits, in both agents&#x27; folders. <code class="nb">--all</code> searches every project.</li><li><code class="nb">new TITLE</code> creates a letter from the template; <code class="nb">--keywords a,b</code> fills the keywords, and the file name starts with the first three.</li><li><code class="nb">check</code> verifies the format of every letter (exit 1 on problems).</li><li><code class="nb">migrate</code> renames the older <code class="nb">_claude_letters</code> and <code class="nb">_codex_letters</code> folders. Where the new folder already exists the files move one by one, and a file that is already there is never replaced: it is kept and listed.</li></ul>
+<h2 id="arguments">Arguments</h2>
+<dl class="options">
+<dt id="opt-arg-action"><code>{search|new|check|migrate}</code></dt>
+<dd></dd>
+<dt id="opt-arg-words"><code>words</code></dt>
+<dd>search: the task words; new: the title.</dd>
+</dl>
+<h2 id="options">Options</h2>
+<dl class="options">
+<dt id="opt-project"><code>--project</code> <var>PATH</var></dt>
+<dd>Project folder (default: the current directory&#x27;s project).</dd>
+<dt id="opt-json"><code>--json</code></dt>
+<dd>Machine-readable output.</dd>
+<dt id="opt-keywords"><code>--keywords</code> <var>KEYWORDS</var></dt>
+<dd>new: comma-separated keywords (the file name starts with the first three).</dd>
+<dt id="opt-agent"><code>--agent</code> <var>{claude|codex}</var></dt>
+<dd>new: which agent&#x27;s folder (default: the agent in use now, detected from the environment).</dd>
+<dt id="opt-all"><code>--all</code></dt>
+<dd>Search/check: every project logged on this machine.</dd>
+<dt id="opt-limit"><code>--limit</code> <var>N</var></dt>
+<dd>search: how many letters (default 8).</dd>
+</dl>
+<h2 id="exit-status">Exit status</h2>
+<ul><li><code class="nb">0</code>: success.</li><li><code class="nb">1</code>: the command ran but found a problem: a failed check (<code class="nb">doctor</code>, <code class="nb">letters check</code>, <code class="nb">handoff --check</code>, <code class="nb">mine --check-secrets</code>, <code class="nb">audit --strict</code>), or something it was asked to do could not be done.</li><li><code class="nb">2</code>: the command line or an input was invalid (an unknown option value, a folder that is not a project, a file that cannot be read).</li></ul>
+<h2 id="files">Files</h2>
+<ul><li><code class="nb">.claude-letters/</code>, <code class="nb">.codex-letters/</code></li></ul>
+<h2 id="examples">Examples</h2>
+<pre><code>backfill letters search wordpress plugin update</code></pre>
+<p>Look for earlier mistakes before starting.</p>
+<pre><code>backfill letters new Cache not cleared after deploy --keywords cache,deploy</code></pre>
+<p>Create a letter to fill in.</p>
+<pre><code>backfill letters check --all</code></pre>
+<p>Check the format of every project&#x27;s letters.</p>
+<pre><code>backfill letters migrate</code></pre>
+<p>Rename the older folders in this project.</p>
+<h2 id="see-also">See also</h2>
+<p><a href="../index.html">All commands</a>, <a href="mine.html">backfill mine</a>, <a href="agent.html">backfill agent</a>, <a href="handoff.html">backfill handoff</a></p>
+</article>
+</main>
+</div>
+<footer>Copyright (c) 2026 Dausuva Labs. Released under the Apache-2.0 license. Generated by scripts/build_docs.py; do not edit.</footer>
+</body>
+</html>

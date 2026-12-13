@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Dausuva Labs
+
 """The machine-level runtime: a copy of this package under the shared root plus a launcher the hooks call.
 
 Hooks must keep working after a package manager moves, upgrades or removes its own copy of backfill, so every
@@ -56,7 +59,24 @@ sys.exit(0 if HOOKISH else code)
 
 
 def package_source() -> Path:
+    """The folder of the package that is running."""
     return Path(__file__).resolve().parent
+
+
+def package_differences(source: Path, target: Path) -> list[str]:
+    """Python files that differ between two copies of the package (missing, extra or changed), by name; empty when they are identical."""
+    def files(base: Path) -> dict[str, bytes]:
+        out: dict[str, bytes] = {}
+        for path in sorted(base.rglob("*.py")):
+            if "__pycache__" not in path.parts:
+                try:
+                    out[path.relative_to(base).as_posix()] = path.read_bytes()
+                except OSError:
+                    continue
+        return out
+
+    here, there = files(source), files(target)
+    return sorted(name for name in here.keys() | there.keys() if here.get(name) != there.get(name))
 
 
 def system_python() -> str:
@@ -90,10 +110,12 @@ def command_line(parts: list[str], *, bash_style: bool = False) -> str:
 
 
 def hook_parts(ctx: Context, python_exe: str, *args: str) -> list[str]:
+    """The command line of a hook: the Python, the launcher and the given arguments."""
     return [python_exe, str(ctx.launcher), *args]
 
 
 def install_runtime(ctx: Context) -> None:
+    """Copy the running package into the data folder, where the hooks run it from; does nothing when this already is that copy."""
     source = package_source()
     target = ctx.runtime_dir / "backfill"
     ctx.shared_root.mkdir(parents=True, exist_ok=True)
@@ -116,6 +138,7 @@ def install_runtime(ctx: Context) -> None:
 
 
 def with_instruction_block(text: str) -> str:
+    """``text`` with backfill's managed instruction block added at the end, replacing any earlier copy of it."""
     block = INSTRUCTIONS.strip() + "\n"
     text = without_instruction_block(text, keep_trailing=True)
     separator = "" if not text.strip() else ("\n" if text.endswith("\n") else "\n\n")
@@ -123,6 +146,9 @@ def with_instruction_block(text: str) -> str:
 
 
 def without_instruction_block(text: str, *, keep_trailing: bool = False) -> str:
+    """``text`` with backfill's managed instruction block removed, including blocks from older versions; ``keep_trailing`` leaves the
+    text's final newline alone.
+    """
     changed = False
     for start, end in ((INSTRUCTION_START, INSTRUCTION_END), *LEGACY_INSTRUCTION_MARKERS):
         while start in text and end in text:

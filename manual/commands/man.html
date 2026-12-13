@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>backfill man - backfill manual</title>
+<meta name="description" content="Print a manual page as roff source (pipe it to `man -l -`).">
+<meta name="generator" content="backfill 0.4.0 scripts/build_docs.py">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" type="text/markdown" href="man.md">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "backfill man", "description": "Print a manual page as roff source (pipe it to `man -l -`).", "inLanguage": "en", "about": {"@type": "SoftwareApplication", "name": "backfill", "softwareVersion": "0.4.0", "license": "https://www.apache.org/licenses/LICENSE-2.0"}}</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site"><a class="brand" href="../index.html">backfill manual</a><span class="meta">version 0.4.0 &middot; <a href="../commands.json">commands.json</a> &middot; <a href="../llms.txt">llms.txt</a></span></header>
+<div class="layout">
+<nav class="side" aria-label="Manual">
+<ul><li><a href="../index.html">Overview</a></li></ul>
+<h2>Set up and check</h2><ul><li><a href="../commands/install.html">install</a></li><li><a href="../commands/uninstall.html">uninstall</a></li><li><a href="../commands/init.html">init</a></li><li><a href="../commands/on.html">on</a></li><li><a href="../commands/off.html">off</a></li><li><a href="../commands/config.html">config</a></li><li><a href="../commands/status.html">status</a></li><li><a href="../commands/doctor.html">doctor</a></li><li><a href="../commands/repair.html">repair</a></li></ul>
+<h2>Save and read sessions</h2><ul><li><a href="../commands/sync.html">sync</a></li><li><a href="../commands/list.html">list</a></li><li><a href="../commands/summary.html">summary</a></li><li><a href="../commands/search.html">search</a></li><li><a href="../commands/show.html">show</a></li><li><a href="../commands/digest.html">digest</a></li><li><a href="../commands/recap.html">recap</a></li><li><a href="../commands/export.html">export</a></li><li><a href="../commands/retain.html">retain</a></li><li><a href="../commands/audit.html">audit</a></li></ul>
+<h2>Memory</h2><ul><li><a href="../commands/memory.html">memory</a></li></ul>
+<h2>Turn sessions into knowledge</h2><ul><li><a href="../commands/mine.html">mine</a></li><li><a href="../commands/letters.html">letters</a></li><li><a href="../commands/schedule.html">schedule</a></li><li><a href="../commands/handoff.html">handoff</a></li><li><a href="../commands/agent.html">agent</a></li></ul>
+<h2>Maintenance</h2><ul><li><a href="../commands/clean.html">clean</a></li><li><a href="../commands/loggers.html">loggers</a></li><li><a href="../commands/files.html">files</a></li><li><a href="../commands/commit.html">commit</a></li></ul>
+<h2>Manual and shell</h2><ul><li><a href="../commands/man.html" aria-current="page">man</a></li><li><a href="../commands/completion.html">completion</a></li><li><a href="../commands/version.html">version</a></li></ul>
+<h2>Internal (called by the agents)</h2><ul><li><a href="../commands/hook.html">hook</a></li><li><a href="../commands/notify.html">notify</a></li></ul>
+<h2>Reference</h2><ul><li><a href="../configuration.html">Settings (backfill.toml)</a></li><li><a href="../environment.html">Environment and files</a></li></ul>
+</nav>
+<main id="content">
+<article>
+<h1>backfill man</h1>
+<p class="lead">Print a manual page as roff source (pipe it to <code class="nb">man -l -</code>).</p>
+<h2 id="synopsis">Synopsis</h2>
+<pre><code>backfill man [--list]
+    [{backfill|install|uninstall|init|on|off|config|status|doctor|repair|sync|list|summary|search|show|digest|recap|export|retain|audit|memory|mine|letters|schedule|handoff|agent|clean|loggers|files|commit|man|completion|version|hook|notify|backfill.toml}]</code></pre>
+<h2 id="description">Description</h2>
+<p>Print a manual page as roff source (<code class="nb">man 7 man</code> describes the format), generated from the live command line. Without a name it prints the main page, <code class="nb">backfill(1)</code>; with a command name, for example <code class="nb">install</code>, that command&#x27;s page; <code class="nb">backfill.toml</code> prints the settings file page, <code class="nb">backfill.toml(5)</code>. <code class="nb">--list</code> names every page.</p>
+<p>The pages shipped with the source tree under <code class="nb">man/</code> are generated from the same data. To read one without installing it, use <a href="../commands/man.html"><code class="nb">backfill man install | man -l -</code></a>.</p>
+<h2 id="arguments">Arguments</h2>
+<dl class="options">
+<dt id="opt-arg-page"><code>{backfill|install|uninstall|init|on|off|config|status|doctor|repair|sync|list|summary|search|show|digest|recap|export|retain|audit|memory|mine|letters|schedule|handoff|agent|clean|loggers|files|commit|man|completion|version|hook|notify|backfill.toml}</code></dt>
+<dd>The page: a command, <code class="nb">backfill.toml</code>, or <code class="nb">backfill</code> for the main page (default).</dd>
+</dl>
+<h2 id="options">Options</h2>
+<dl class="options">
+<dt id="opt-list"><code>--list</code></dt>
+<dd>Name every page instead of printing one.</dd>
+</dl>
+<h2 id="exit-status">Exit status</h2>
+<ul><li><code class="nb">0</code>: success.</li><li><code class="nb">1</code>: the command ran but found a problem: a failed check (<code class="nb">doctor</code>, <code class="nb">letters check</code>, <code class="nb">handoff --check</code>, <code class="nb">mine --check-secrets</code>, <code class="nb">audit --strict</code>), or something it was asked to do could not be done.</li><li><code class="nb">2</code>: the command line or an input was invalid (an unknown option value, a folder that is not a project, a file that cannot be read).</li></ul>
+<h2 id="examples">Examples</h2>
+<pre><code>backfill man | man -l -</code></pre>
+<p>Read the main page.</p>
+<pre><code>backfill man install | man -l -</code></pre>
+<p>Read the page of one command.</p>
+<pre><code>backfill man backfill.toml | man -l -</code></pre>
+<p>Read the settings file page.</p>
+<pre><code>backfill man --list</code></pre>
+<p>Name every page.</p>
+<h2 id="see-also">See also</h2>
+<p><a href="../index.html">All commands</a>, <a href="completion.html">backfill completion</a>, <a href="version.html">backfill version</a></p>
+</article>
+</main>
+</div>
+<footer>Copyright (c) 2026 Dausuva Labs. Released under the Apache-2.0 license. Generated by scripts/build_docs.py; do not edit.</footer>
+</body>
+</html>
