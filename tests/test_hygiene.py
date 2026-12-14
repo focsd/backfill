@@ -87,3 +87,10 @@ def test_the_license_is_apache_2_0_everywhere_it_is_named():
     from backfill import manual_text
 
     assert manual_text.LICENSE == "Apache-2.0"
+
+
+def test_a_tag_publishes_only_when_the_owner_has_switched_publishing_on():
+    workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    pypi = workflow.split("  pypi:", 1)[1]
+    assert "if: ${{ vars.PUBLISH_PYPI == 'true' }}" in pypi.split("steps:", 1)[0], "the pypi job must wait for the PUBLISH_PYPI repository variable"
+    assert "check_versions.py" in workflow.split("  pypi:", 1)[0], "every tag still checks the versions"

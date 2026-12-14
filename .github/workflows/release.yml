@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Dausuva Labs
 
-# Push a tag like v0.1.0 to publish. One-time setup (see README "Releasing"):
-#  - PyPI: add this repo as a trusted publisher for the `backfill` project (no token needed).
+# Push a tag like v0.1.0: the `check` job verifies that every version in the repository equals the tag.
+# The `pypi` job publishes only when the repository variable PUBLISH_PYPI is "true", which needs this one-time setup:
+#  - PyPI: add this repo as a trusted publisher for the `backfill` project (project settings > Publishing: owner focsd,
+#    repository backfill, workflow release.yml, environment pypi; no token needed).
+#  - GitHub: create the environment `pypi` (add a required reviewer, so a tag waits for approval) and set the repository
+#    variable PUBLISH_PYPI to "true".
+# Until then a tag only checks versions, and releases are uploaded by hand with twine (see distribution/PUBLISHING.md).
 name: release
 on:
   push:
@@ -19,6 +24,7 @@ jobs:
       - run: python scripts/check_versions.py "${GITHUB_REF_NAME#v}"
   pypi:
     needs: check
+    if: ${{ vars.PUBLISH_PYPI == 'true' }}
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
